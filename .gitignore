@@ -1,0 +1,26 @@
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+
+# Local Claude Code files
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Local video and generated data (videos stay on the device / local machine)
+data/
+*.mov
+*.MOV
+*.mp4
+*.MP4
+*.m4v
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
+*.log

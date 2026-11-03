@@ -1,60 +1,71 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppHeader } from './src/components/AppHeader';
-import { CourtIllustration } from './src/components/CourtIllustration';
-import { PrimaryButton } from './src/components/PrimaryButton';
-import { ProgressCard } from './src/components/ProgressCard';
+import type { LocalVideo, StrokeType } from './src/features/video/types';
+import { pickVideo } from './src/features/video/videoPicker';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { VideoSetupScreen } from './src/screens/VideoSetupScreen';
 import { colors } from './src/theme/colors';
-import { spacing } from './src/theme/spacing';
-import { typography } from './src/theme/typography';
+
+// A typed screen state replaces a navigation library while the app has two screens.
+type Screen = 'home' | 'videoSetup';
 
 export default function App() {
-  const [isAnalysisRequested, setIsAnalysisRequested] = useState(false);
+  const [screen, setScreen] = useState<Screen>('home');
+  const [video, setVideo] = useState<LocalVideo | null>(null);
+  const [strokeType, setStrokeType] = useState<StrokeType | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const [isPicking, setIsPicking] = useState(false);
+  // Guards against a second tap opening the library twice before state updates.
+  const isPickingRef = useRef(false);
 
-  function handleAnalyzePress() {
-    setIsAnalysisRequested(true);
+  async function selectVideo() {
+    if (isPickingRef.current) {
+      return;
+    }
+    isPickingRef.current = true;
+    setIsPicking(true);
+    setPickError(null);
+
+    const result = await pickVideo();
+
+    isPickingRef.current = false;
+    setIsPicking(false);
+
+    // Canceling keeps whatever was on screen before.
+    if (result.status === 'selected') {
+      setVideo(result.video);
+      setScreen('videoSetup');
+    } else if (result.status === 'error') {
+      setPickError(result.message);
+    }
+  }
+
+  function handleBack() {
+    setScreen('home');
+    setVideo(null);
+    setStrokeType(null);
+    setPickError(null);
   }
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <AppHeader />
-
-          <View style={styles.hero}>
-            <Text style={styles.eyebrow}>Forehand technique</Text>
-            <Text style={styles.headline} accessibilityRole="header">
-              Train smarter.{'\n'}
-              <Text style={styles.headlineAccent}>Play better.</Text>
-            </Text>
-            <Text style={styles.description}>
-              Film your forehand and get clear, explainable feedback on your form.
-            </Text>
-          </View>
-
-          <CourtIllustration />
-
-          <View style={styles.action}>
-            <PrimaryButton
-              label="Analyze My Stroke"
-              icon="arrow-right"
-              onPress={handleAnalyzePress}
-            />
-            {isAnalysisRequested && (
-              <Text style={styles.notice}>
-                Stroke analysis is not available yet. It will arrive in a future version.
-              </Text>
-            )}
-          </View>
-
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Your progress</Text>
-            <ProgressCard />
-          </View>
-        </ScrollView>
+        {screen === 'videoSetup' && video ? (
+          <VideoSetupScreen
+            video={video}
+            strokeType={strokeType}
+            onStrokeTypeChange={setStrokeType}
+            onChangeVideo={selectVideo}
+            onBack={handleBack}
+            isPicking={isPicking}
+            errorMessage={pickError}
+          />
+        ) : (
+          <HomeScreen onAnalyzePress={selectVideo} errorMessage={pickError} />
+        )}
       </SafeAreaView>
       <StatusBar style="light" />
     </SafeAreaProvider>
@@ -65,45 +76,5 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  content: {
-    flexGrow: 1,
-    gap: spacing.xxl,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xxxl,
-  },
-  hero: {
-    gap: spacing.md,
-  },
-  eyebrow: {
-    ...typography.eyebrow,
-    color: colors.accent,
-  },
-  headline: {
-    ...typography.display,
-    color: colors.textPrimary,
-  },
-  headlineAccent: {
-    color: colors.accent,
-  },
-  description: {
-    ...typography.body,
-    color: colors.textSecondary,
-  },
-  action: {
-    gap: spacing.md,
-  },
-  notice: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  section: {
-    gap: spacing.lg,
-  },
-  sectionTitle: {
-    ...typography.title,
-    color: colors.textPrimary,
   },
 });
