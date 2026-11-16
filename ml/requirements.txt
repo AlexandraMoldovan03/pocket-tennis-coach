@@ -1,0 +1,5 @@
+# Python 3.12. Direct dependencies only; versions verified on macOS arm64 (2026-11-04).
+# OpenCV is installed by mediapipe as opencv-contrib-python==5.0.0.93 (with FFmpeg);
+# do not add opencv-python as well, the two packages conflict.
+mediapipe==1.2.2
+numpy==2.5.4
