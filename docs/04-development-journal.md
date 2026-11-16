@@ -96,3 +96,34 @@ CI=1 npx expo start --port 8081 # Metro pornește; /status → "packager-status:
 - `npm run doctor`: 20/20.
 - `npx expo export --platform ios`: bundle compilat (630 module).
 - iPhone fizic prin Expo Go: layout, safe areas, scroll și buton verificate de autoare.
+
+---
+
+## 2026-11-04 — Faza 1, Checkpoint 4: Selectarea și previzualizarea video
+
+**Scop:** utilizatorul alege un videoclip din galeria iPhone-ului, îl previzualizează și indică tipul loviturii. Video-ul rămâne local; nu există încă analiză AI sau cloud.
+
+**Flux:** „Analyze My Stroke” → galeria nativă (PHPicker, fără permisiune pe iOS 14+) → ecranul Video Setup (player, metadate, tipul loviturii, „Change Video”, „Back”).
+
+**Organizarea codului:**
+- `App.tsx`: stare tipată `type Screen = 'home' | 'videoSetup'` în locul unei biblioteci de navigare; deține video-ul, tipul loviturii și erorile.
+- `src/features/video/`: `types.ts` (`LocalVideo`, `VideoMetadata`, `StrokeType`, concepte separate), `videoPicker.ts` (logica de selectare, rezultat ca discriminated union `selected | canceled | error`), `formatMetadata.ts`.
+- `src/screens/`: `HomeScreen.tsx` (mutat din `App.tsx`), `VideoSetupScreen.tsx`.
+- `src/components/`: `VideoPreview`, `StrokeSelector`, `VideoDetails`, `SecondaryButton`.
+
+**Decizii tehnice:**
+- `preferredAssetRepresentationMode: Current` păstrează fișierul original, fără transcodare.
+- `expo-video` (`useVideoPlayer`, `VideoView` cu controale native), nu `expo-av`, marcat deprecated.
+- Metadatele lipsă se afișează „N/A”, nu se estimează. `duration` vine în milisecunde.
+- Fișierele care nu pot fi redate afișează un mesaj de eroare în locul playerului.
+- `.gitignore` la rădăcină: secrete, `.env`, fișiere video (`.mov`, `.mp4`, `.m4v`), `data/`.
+
+**Dependențe adăugate:** `expo-image-picker ~58.0.10`, `expo-video ~58.0.13` (instalate cu `npx expo install`, incluse în Expo Go). Camera și microfonul sunt dezactivate în configurația plugin-ului.
+
+**Verificări:**
+- `npm run typecheck`: trecut.
+- `npm run doctor`: 20/20.
+- `npx expo export --platform ios`: bundle compilat.
+- iPhone fizic prin Expo Go: selectare, anulare, Play/Pause, tipul loviturii, „Change Video” și „Back”, verificate de autoare.
+
+**Probleme deschise:** textul permisiunii pentru galerie din `app.json` se aplică doar într-un Development Build, nu în Expo Go.
