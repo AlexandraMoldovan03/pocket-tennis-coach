@@ -3,23 +3,29 @@ import { useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { analyzeVideo } from './src/features/analysis/analysisClient';
+import type { AnalysisResult } from './src/features/analysis/types';
 import type { LocalVideo, StrokeType } from './src/features/video/types';
 import { pickVideo } from './src/features/video/videoPicker';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { ResultsScreen } from './src/screens/ResultsScreen';
 import { VideoSetupScreen } from './src/screens/VideoSetupScreen';
 import { colors } from './src/theme/colors';
 
-// A typed screen state replaces a navigation library while the app has two screens.
-type Screen = 'home' | 'videoSetup';
+// A typed screen state replaces a navigation library while the app has few screens.
+type Screen = 'home' | 'videoSetup' | 'results';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [video, setVideo] = useState<LocalVideo | null>(null);
   const [strokeType, setStrokeType] = useState<StrokeType | null>(null);
-  const [pickError, setPickError] = useState<string | null>(null);
+  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   // Guards against a second tap opening the library twice before state updates.
   const isPickingRef = useRef(false);
+  const analysisAbortRef = useRef<AbortController | null>(null);
 
   async function selectVideo() {
     if (isPickingRef.current) {
@@ -27,7 +33,7 @@ export default function App() {
     }
     isPickingRef.current = true;
     setIsPicking(true);
-    setPickError(null);
+    setErrorMessage(null);
 
     const result = await pickVideo();
 
@@ -37,36 +43,84 @@ export default function App() {
     // Canceling keeps whatever was on screen before.
     if (result.status === 'selected') {
       setVideo(result.video);
+      setAnalysis(null);
       setScreen('videoSetup');
     } else if (result.status === 'error') {
-      setPickError(result.message);
+      setErrorMessage(result.message);
     }
   }
 
-  function handleBack() {
+  async function startAnalysis() {
+    if (!video || !strokeType || isAnalyzing) {
+      return;
+    }
+    const controller = new AbortController();
+    analysisAbortRef.current = controller;
+    setIsAnalyzing(true);
+    setErrorMessage(null);
+
+    const result = await analyzeVideo(video, strokeType, controller.signal);
+
+    analysisAbortRef.current = null;
+    setIsAnalyzing(false);
+    if (result.status === 'success') {
+      setAnalysis(result.result);
+      setScreen('results');
+    } else if (result.status === 'error') {
+      setErrorMessage(result.message);
+    }
+  }
+
+  function cancelAnalysis() {
+    analysisAbortRef.current?.abort();
+  }
+
+  function handleStrokeTypeChange(newStrokeType: StrokeType) {
+    setStrokeType(newStrokeType);
+    setAnalysis(null);
+  }
+
+  function goHome() {
+    cancelAnalysis();
     setScreen('home');
     setVideo(null);
     setStrokeType(null);
-    setPickError(null);
+    setAnalysis(null);
+    setErrorMessage(null);
+  }
+
+  function renderScreen() {
+    if (screen === 'results' && analysis) {
+      return (
+        <ResultsScreen
+          result={analysis}
+          onBack={() => setScreen('videoSetup')}
+          onNewVideo={selectVideo}
+        />
+      );
+    }
+    if (screen !== 'home' && video) {
+      return (
+        <VideoSetupScreen
+          video={video}
+          strokeType={strokeType}
+          onStrokeTypeChange={handleStrokeTypeChange}
+          onChangeVideo={selectVideo}
+          onBack={goHome}
+          onAnalyze={startAnalysis}
+          onCancelAnalysis={cancelAnalysis}
+          isPicking={isPicking}
+          isAnalyzing={isAnalyzing}
+          errorMessage={errorMessage}
+        />
+      );
+    }
+    return <HomeScreen onAnalyzePress={selectVideo} errorMessage={errorMessage} />;
   }
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.safeArea}>
-        {screen === 'videoSetup' && video ? (
-          <VideoSetupScreen
-            video={video}
-            strokeType={strokeType}
-            onStrokeTypeChange={setStrokeType}
-            onChangeVideo={selectVideo}
-            onBack={handleBack}
-            isPicking={isPicking}
-            errorMessage={pickError}
-          />
-        ) : (
-          <HomeScreen onAnalyzePress={selectVideo} errorMessage={pickError} />
-        )}
-      </SafeAreaView>
+      <SafeAreaView style={styles.safeArea}>{renderScreen()}</SafeAreaView>
       <StatusBar style="light" />
     </SafeAreaProvider>
   );

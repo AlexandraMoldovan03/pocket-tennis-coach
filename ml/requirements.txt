@@ -3,3 +3,7 @@
 # do not add opencv-python as well, the two packages conflict.
 mediapipe==1.2.2
 numpy==2.5.4
+# Local analysis API (Checkpoint 7)
+fastapi==0.164.0
+uvicorn==0.54.0
+python-multipart==0.0.34

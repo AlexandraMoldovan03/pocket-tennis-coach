@@ -1,0 +1,150 @@
+import Constants from 'expo-constants';
+
+import type { LocalVideo, StrokeType } from '../video/types';
+import type { AnalysisResult, SwingResult } from './types';
+
+const API_PORT = 8000;
+
+export type AnalyzeVideoResult =
+  | { status: 'success'; result: AnalysisResult }
+  | { status: 'canceled' }
+  | { status: 'error'; message: string };
+
+// The analysis server runs on the same computer as the Expo dev server, so its
+// address is derived from Expo's host. EXPO_PUBLIC_API_URL overrides it.
+function getApiUrl(): string | null {
+  const override = process.env.EXPO_PUBLIC_API_URL;
+  if (override) {
+    return override.replace(/\/$/, '');
+  }
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  return host ? `http://${host}:${API_PORT}` : null;
+}
+
+type ApiSwing = {
+  number: number;
+  impact_ms: number;
+  forward_swing_ms: number;
+  follow_through_ms: number;
+  peak_wrist_speed_mps_est: number;
+  elbow_angle_at_impact_deg: number | null;
+  min_right_knee_angle_deg: number | null;
+  shoulder_hip_separation_at_impact_deg: number | null;
+  max_shoulder_hip_separation_deg: number | null;
+};
+
+type ApiResponse = {
+  stroke_type: StrokeType;
+  video: {
+    width: number;
+    height: number;
+    fps: number;
+    frames: number;
+    frames_with_pose: number;
+    duration_ms: number;
+  };
+  swings: ApiSwing[];
+  processing_ms: number;
+};
+
+function toSwing(swing: ApiSwing): SwingResult {
+  return {
+    number: swing.number,
+    impactMs: swing.impact_ms,
+    forwardSwingMs: swing.forward_swing_ms,
+    followThroughMs: swing.follow_through_ms,
+    peakWristSpeedMpsEst: swing.peak_wrist_speed_mps_est,
+    elbowAngleAtImpactDeg: swing.elbow_angle_at_impact_deg,
+    minRightKneeAngleDeg: swing.min_right_knee_angle_deg,
+    shoulderHipSeparationAtImpactDeg: swing.shoulder_hip_separation_at_impact_deg,
+    maxShoulderHipSeparationDeg: swing.max_shoulder_hip_separation_deg,
+  };
+}
+
+function toResult(response: ApiResponse): AnalysisResult {
+  return {
+    strokeType: response.stroke_type,
+    video: {
+      width: response.video.width,
+      height: response.video.height,
+      fps: response.video.fps,
+      frames: response.video.frames,
+      framesWithPose: response.video.frames_with_pose,
+      durationMs: response.video.duration_ms,
+    },
+    swings: response.swings.map(toSwing),
+    processingMs: response.processing_ms,
+  };
+}
+
+function fileNameFor(video: LocalVideo): string {
+  if (video.metadata.fileName) {
+    return video.metadata.fileName;
+  }
+  const extension = video.uri.split('.').pop()?.toLowerCase();
+  return `video.${extension === 'mp4' ? 'mp4' : 'mov'}`;
+}
+
+// Uploads the video to the analysis server on the local network. The file is
+// processed in a temporary folder on that computer and deleted afterwards.
+export async function analyzeVideo(
+  video: LocalVideo,
+  strokeType: StrokeType,
+  signal: AbortSignal,
+): Promise<AnalyzeVideoResult> {
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    return { status: 'error', message: 'The analysis server address is unknown.' };
+  }
+
+  const body = new FormData();
+  // React Native's FormData accepts a { uri, name, type } file descriptor.
+  body.append('video', {
+    uri: video.uri,
+    name: fileNameFor(video),
+    type: video.metadata.mimeType ?? 'video/quicktime',
+  } as unknown as Blob);
+  body.append('stroke_type', strokeType);
+
+  // XMLHttpRequest instead of fetch: in Expo SDK 58 the global fetch is
+  // expo/fetch, which does not support { uri } FormData parts. React Native's
+  // XHR streams the file from native code without loading it into JS memory.
+  return new Promise((resolve) => {
+    const request = new XMLHttpRequest();
+    const handleAbort = () => request.abort();
+
+    function finish(result: AnalyzeVideoResult) {
+      signal.removeEventListener('abort', handleAbort);
+      resolve(result);
+    }
+
+    request.onload = () => {
+      let payload: unknown = null;
+      try {
+        payload = JSON.parse(request.responseText);
+      } catch {
+        // Handled below: a non-JSON body is reported as a generic failure.
+      }
+      if (request.status >= 200 && request.status < 300 && payload) {
+        finish({ status: 'success', result: toResult(payload as ApiResponse) });
+        return;
+      }
+      const detail =
+        payload && typeof payload === 'object' && 'detail' in payload && typeof payload.detail === 'string'
+          ? payload.detail
+          : `The analysis failed (HTTP ${request.status}).`;
+      finish({ status: 'error', message: detail });
+    };
+    request.onerror = () => {
+      finish({
+        status: 'error',
+        message: `Could not reach the analysis server at ${apiUrl}. Make sure it is running and on the same Wi-Fi.`,
+      });
+    };
+    request.onabort = () => finish({ status: 'canceled' });
+
+    signal.addEventListener('abort', handleAbort);
+    request.open('POST', `${apiUrl}/analyses`);
+    request.send(body);
+  });
+}

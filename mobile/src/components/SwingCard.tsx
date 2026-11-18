@@ -1,0 +1,74 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import type { SwingResult } from '../features/analysis/types';
+import { colors } from '../theme/colors';
+import { radius, spacing } from '../theme/spacing';
+import { typography } from '../theme/typography';
+import { StatTile } from './StatTile';
+
+type SwingCardProps = {
+  swing: SwingResult;
+};
+
+function formatTimestamp(ms: number): string {
+  const totalSeconds = ms / 1000;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = (totalSeconds % 60).toFixed(1).padStart(4, '0');
+  return `${minutes}:${seconds}`;
+}
+
+function formatDegrees(value: number | null): string | null {
+  return value === null ? null : Math.round(value).toString();
+}
+
+export function SwingCard({ swing }: SwingCardProps) {
+  return (
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Swing {swing.number}</Text>
+        <Text style={styles.time}>Impact at {formatTimestamp(swing.impactMs)}</Text>
+      </View>
+      <View style={styles.row}>
+        <StatTile label="Elbow at impact" value={formatDegrees(swing.elbowAngleAtImpactDeg)} unit="°" />
+        <StatTile label="Min knee angle" value={formatDegrees(swing.minRightKneeAngleDeg)} unit="°" />
+      </View>
+      <View style={styles.row}>
+        <StatTile
+          label="Shoulder–hip sep."
+          value={formatDegrees(swing.shoulderHipSeparationAtImpactDeg)}
+          unit="°"
+        />
+        <StatTile label="Peak wrist speed" value={swing.peakWristSpeedMpsEst.toFixed(1)} unit="m/s" />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    gap: spacing.sm,
+    padding: spacing.lg,
+    backgroundColor: colors.surfaceRaised,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs,
+  },
+  title: {
+    ...typography.label,
+    color: colors.textPrimary,
+  },
+  time: {
+    ...typography.caption,
+    color: colors.accent,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+});

@@ -11,11 +11,12 @@ type PrimaryButtonProps = {
   label: string;
   onPress: () => void;
   icon?: keyof typeof Feather.glyphMap;
+  disabled?: boolean;
 };
 
 const PRESSED_SCALE = 0.97;
 
-export function PrimaryButton({ label, onPress, icon }: PrimaryButtonProps) {
+export function PrimaryButton({ label, onPress, icon, disabled = false }: PrimaryButtonProps) {
   const scale = useRef(new Animated.Value(1)).current;
   const [isReduceMotionEnabled, setIsReduceMotionEnabled] = useState(false);
 
@@ -53,10 +54,12 @@ export function PrimaryButton({ label, onPress, icon }: PrimaryButtonProps) {
     <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled]}
       >
         <Text style={styles.label}>{label}</Text>
         {icon && <Feather name={icon} size={20} color={colors.onAccent} />}
@@ -78,6 +81,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: colors.accentPressed,
+  },
+  disabled: {
+    opacity: 0.4,
   },
   label: {
     ...typography.label,

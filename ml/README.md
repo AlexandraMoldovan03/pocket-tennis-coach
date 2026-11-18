@@ -28,3 +28,12 @@ Detects swings from right-wrist speed peaks (`--left-handed` for the left wrist)
 `output/<name>_swings.csv` (one row per swing: phase timings, peak wrist speed estimated by
 the model, elbow/knee angles, shoulder–hip separation) and `output/<name>_swings.mp4`.
 Impact is approximated as peak wrist speed; the ball is not tracked.
+
+## Local analysis API (used by the mobile app)
+```bash
+.venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
+`POST /analyses` (multipart: `video`, `stroke_type`) returns the swings and metrics as JSON;
+`GET /health` checks the model. The upload is processed in a temporary folder and deleted.
+No authentication: run it only on a trusted local network. The app finds it on the same
+computer as the Expo dev server (override with `EXPO_PUBLIC_API_URL`).
