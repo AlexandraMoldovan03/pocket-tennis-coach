@@ -2,8 +2,8 @@
 
 Run from ml/:  .venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
 
-The uploaded video is written to a temporary directory, analysed with
-`pose_pipeline` and `stroke_analysis`, and deleted when the request ends.
+The uploaded video is written to a temporary directory, analysed by the
+blackboard pipeline (`blackboard.analyze_video`), and deleted when the request ends.
 There is no authentication: run it only on a trusted local network.
 """
 
@@ -13,15 +13,16 @@ import logging
 import shutil
 import tempfile
 import time
+from dataclasses import asdict
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from pose_pipeline import InvalidVideoError, process_video
+from blackboard import AnalysisConfig, ControllerError, analyze_video
+from pose_pipeline import InvalidVideoError
 from pose_pipeline.video_io import SUPPORTED_EXTENSIONS
-from stroke_analysis import analyze_landmarks
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +56,22 @@ class SwingResult(BaseModel):
     max_shoulder_hip_separation_deg: float | None
 
 
+class FeedbackResult(BaseModel):
+    id: str
+    category: str
+    title: str
+    message: str
+    evidence: dict[str, Any]
+    basis: str
+
+
 class AnalysisResponse(BaseModel):
     stroke_type: StrokeType
     video: VideoInfo
     swings: list[SwingResult]
     processing_ms: float
+    # Added in Checkpoint 8; older clients ignore it.
+    feedback: list[FeedbackResult] = []
 
 
 @app.get("/health")
@@ -96,15 +108,16 @@ def create_analysis(
         input_path = work_dir / f"input{suffix}"
         _save_upload(video, input_path)
 
+        config = AnalysisConfig(model_path=MODEL_PATH, stroke_type=stroke_type)
         try:
-            pose = process_video(input_path, work_dir, MODEL_PATH)
-        except InvalidVideoError as error:
-            logger.warning("Invalid video: %s", error)
-            raise HTTPException(
-                422, "The video could not be read. It may be corrupted or use an unsupported codec."
-            ) from error
-
-        _, metrics = analyze_landmarks(Path(pose.output_csv_path), work_dir)
+            board = analyze_video(input_path, config)
+        except ControllerError as error:
+            if isinstance(error.__cause__, InvalidVideoError):
+                logger.warning("Invalid video: %s", error.__cause__)
+                raise HTTPException(
+                    422, "The video could not be read. It may be corrupted or use an unsupported codec."
+                ) from error
+            raise
     except HTTPException:
         raise
     except Exception as error:  # noqa: BLE001 - report a clean error to the app
@@ -113,15 +126,17 @@ def create_analysis(
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 
+    video_metadata = board.video_metadata
+    assert video_metadata is not None and board.metrics is not None and board.feedback is not None
     return AnalysisResponse(
         stroke_type=stroke_type,
         video=VideoInfo(
-            width=pose.width,
-            height=pose.height,
-            fps=round(pose.fps, 3),
-            frames=pose.frames_processed,
-            frames_with_pose=pose.frames_with_pose,
-            duration_ms=round(pose.duration_ms, 1),
+            width=video_metadata.width or 0,
+            height=video_metadata.height or 0,
+            fps=round(video_metadata.fps, 3),
+            frames=video_metadata.frames,
+            frames_with_pose=video_metadata.frames_with_pose,
+            duration_ms=round(video_metadata.duration_ms, 1),
         ),
         swings=[
             SwingResult(
@@ -135,9 +150,10 @@ def create_analysis(
                 shoulder_hip_separation_at_impact_deg=_round(m.shoulder_hip_separation_at_impact_deg),
                 max_shoulder_hip_separation_deg=_round(m.max_shoulder_hip_separation_deg),
             )
-            for m in metrics
+            for m in board.metrics
         ],
         processing_ms=round((time.perf_counter() - started) * 1000, 0),
+        feedback=[FeedbackResult(**asdict(item)) for item in board.feedback],
     )
 
 

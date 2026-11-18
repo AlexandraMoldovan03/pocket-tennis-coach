@@ -1,0 +1,135 @@
+"""Shared analysis state read and written by the knowledge sources."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Any, Literal
+
+from stroke_analysis.landmarks import LandmarkSeries
+from stroke_analysis.metrics import SwingMetrics
+from stroke_analysis.swings import RIGHT_WRIST, Swing
+
+PoseOrigin = Literal["server_video", "precomputed"]
+
+
+@dataclass(frozen=True)
+class AnalysisConfig:
+    """Settings that do not change while an analysis runs."""
+
+    model_path: Path | None = None  # required only when pose must be estimated
+    stroke_type: str = "forehand"
+    racket_wrist: int = RIGHT_WRIST
+    min_pose_confidence: float = 0.5
+
+
+@dataclass(frozen=True)
+class VideoMetadata:
+    width: int | None
+    height: int | None
+    fps: float
+    frames: int
+    frames_with_pose: int
+    duration_ms: float
+
+
+@dataclass(frozen=True)
+class FeedbackItem:
+    """One observation, always traceable to the metrics and swings behind it."""
+
+    id: str
+    category: Literal["technique", "consistency", "data_quality"]
+    title: str
+    message: str
+    evidence: dict[str, Any]
+    # How the observation was reached: a within-session statistic, or a
+    # heuristic threshold that still needs validation by a coach.
+    basis: Literal["within_session", "heuristic_threshold", "measurement_quality"]
+
+
+@dataclass(frozen=True)
+class Contribution:
+    source: str
+    wrote: tuple[str, ...]
+    duration_ms: float
+
+
+@dataclass
+class Blackboard:
+    """Each data field starts as None and is filled by exactly one source.
+
+    Input modes:
+    - raw video: `video_path` is set and `PoseEstimator` fills `pose_frames`;
+    - precomputed landmarks: `pose_frames` is set from the start (for example
+      by a future on-device MediaPipe client) and pose estimation is skipped.
+    """
+
+    config: AnalysisConfig = field(default_factory=AnalysisConfig)
+
+    # Inputs
+    video_path: Path | None = None
+    pose_origin: PoseOrigin | None = None
+
+    # Data written by knowledge sources
+    video_metadata: VideoMetadata | None = None
+    pose_frames: LandmarkSeries | None = None
+    smoothed_pose: LandmarkSeries | None = None
+    strokes: list[Swing] | None = None
+    peak_threshold_mps: float | None = None
+    metrics: list[SwingMetrics] | None = None
+    feedback: list[FeedbackItem] | None = None
+
+    # Execution trace kept for explainability and per-stage timing
+    history: list[Contribution] = field(default_factory=list)
+
+    _NON_DATA = frozenset({"config", "history", "pose_origin"})
+
+    @classmethod
+    def from_video(cls, video_path: Path, config: AnalysisConfig) -> Blackboard:
+        return cls(config=config, video_path=video_path, pose_origin="server_video")
+
+    @classmethod
+    def from_landmarks(
+        cls,
+        pose_frames: LandmarkSeries,
+        config: AnalysisConfig,
+        video_metadata: VideoMetadata | None = None,
+    ) -> Blackboard:
+        board = cls(config=config, pose_frames=pose_frames, pose_origin="precomputed")
+        board.video_metadata = video_metadata or metadata_from_landmarks(pose_frames)
+        return board
+
+    def available(self) -> frozenset[str]:
+        return frozenset(
+            item.name for item in fields(self)
+            if item.name not in self._NON_DATA and not item.name.startswith("_")
+            and getattr(self, item.name) is not None
+        )
+
+    def write(self, source: str, updates: dict[str, Any], duration_ms: float) -> None:
+        for key, value in updates.items():
+            if key in self._NON_DATA or not hasattr(self, key):
+                raise KeyError(f"{source} tried to write unknown field '{key}'")
+            if getattr(self, key) is not None:
+                raise ValueError(f"{source} tried to overwrite '{key}'")
+            setattr(self, key, value)
+        self.history.append(Contribution(source, tuple(updates), duration_ms))
+
+
+def metadata_from_landmarks(series: LandmarkSeries) -> VideoMetadata:
+    """Metadata derivable from landmarks alone; resolution is unknown."""
+    import numpy as np
+
+    detected = int(np.any(series.visibility > 0, axis=1).sum())
+    if series.frame_count > 1:
+        fps = 1000.0 / float(np.median(np.diff(series.timestamps_ms)))
+    else:
+        fps = 0.0
+    return VideoMetadata(
+        width=None,
+        height=None,
+        fps=fps,
+        frames=series.frame_count,
+        frames_with_pose=detected,
+        duration_ms=float(series.timestamps_ms[-1]) if series.frame_count else 0.0,
+    )

@@ -37,3 +37,15 @@ Impact is approximated as peak wrist speed; the ball is not tracked.
 `GET /health` checks the model. The upload is processed in a temporary folder and deleted.
 No authentication: run it only on a trusted local network. The app finds it on the same
 computer as the Expo dev server (override with `EXPO_PUBLIC_API_URL`).
+
+## Blackboard architecture (`blackboard/`)
+`Controller` runs knowledge sources (`PoseEstimator` → `StrokeDetector` →
+`BiomechanicsAnalyzer` → `FeedbackGenerator`) as soon as their inputs are on the
+shared `Blackboard`. Two input modes: `analyze_video(path, config)` and
+`analyze_pose_frames(series, config)` (precomputed landmarks; the interface a
+future on-device client would use, not implemented yet). The API uses `analyze_video`.
+
+Video regression test against the pre-blackboard pipeline (needs a real video):
+```bash
+PTC_REGRESSION_VIDEO=path/to/video.mp4 .venv/bin/python -m unittest tests.test_regression
+```
