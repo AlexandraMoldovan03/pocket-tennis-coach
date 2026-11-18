@@ -19,3 +19,12 @@ mkdir -p models && curl -fL -o models/pose_landmarker_full.task \
 ```
 Outputs: `output/<name>_pose.mp4`, `output/<name>_landmarks.csv`
 (one row per landmark; frames without a detection have `pose_detected=0`).
+
+## Swing analysis (from the landmark CSV)
+```bash
+.venv/bin/python -m stroke_analysis output/<name>_landmarks.csv --pose-video output/<name>_pose.mp4
+```
+Detects swings from right-wrist speed peaks (`--left-handed` for the left wrist) and writes
+`output/<name>_swings.csv` (one row per swing: phase timings, peak wrist speed estimated by
+the model, elbow/knee angles, shoulder–hip separation) and `output/<name>_swings.mp4`.
+Impact is approximated as peak wrist speed; the ball is not tracked.

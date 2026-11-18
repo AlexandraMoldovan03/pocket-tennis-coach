@@ -1,0 +1,85 @@
+"""Per-swing biomechanical metrics computed from 3D world landmarks."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from .landmarks import LandmarkSeries
+from .swings import Swing
+
+LEFT_SHOULDER, RIGHT_SHOULDER = 11, 12
+RIGHT_ELBOW, RIGHT_WRIST = 14, 16
+LEFT_HIP, RIGHT_HIP = 23, 24
+RIGHT_KNEE, RIGHT_ANKLE = 26, 28
+
+
+@dataclass(frozen=True)
+class SwingMetrics:
+    swing: Swing
+    start_ms: float
+    impact_ms: float
+    forward_swing_ms: float
+    follow_through_ms: float
+    elbow_angle_at_impact_deg: float | None
+    min_right_knee_angle_deg: float | None
+    shoulder_hip_separation_at_impact_deg: float | None
+    max_shoulder_hip_separation_deg: float | None
+
+
+def _joint_angle(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float | None:
+    """Angle ABC in degrees, or None when a point is missing."""
+    if np.isnan(a).any() or np.isnan(b).any() or np.isnan(c).any():
+        return None
+    first, second = a - b, c - b
+    norm = np.linalg.norm(first) * np.linalg.norm(second)
+    if norm == 0:
+        return None
+    return math.degrees(math.acos(float(np.clip(np.dot(first, second) / norm, -1.0, 1.0))))
+
+
+def _shoulder_hip_separation(frame: np.ndarray) -> float | None:
+    """Angle between the shoulder line and hip line seen from above (x-z plane)."""
+    shoulders = frame[RIGHT_SHOULDER] - frame[LEFT_SHOULDER]
+    hips = frame[RIGHT_HIP] - frame[LEFT_HIP]
+    if np.isnan(shoulders).any() or np.isnan(hips).any():
+        return None
+    difference = math.atan2(shoulders[2], shoulders[0]) - math.atan2(hips[2], hips[0])
+    return abs(math.degrees(math.atan2(math.sin(difference), math.cos(difference))))
+
+
+def _max_or_none(values: list[float | None]) -> float | None:
+    present = [value for value in values if value is not None]
+    return max(present) if present else None
+
+
+def _min_or_none(values: list[float | None]) -> float | None:
+    present = [value for value in values if value is not None]
+    return min(present) if present else None
+
+
+def compute_metrics(series: LandmarkSeries, swing: Swing) -> SwingMetrics:
+    world = series.world
+    times = series.timestamps_ms
+    impact = world[swing.impact_frame]
+    frames = range(swing.start_frame, swing.end_frame + 1)
+    forward_swing = range(swing.start_frame, swing.impact_frame + 1)
+
+    return SwingMetrics(
+        swing=swing,
+        start_ms=float(times[swing.start_frame]),
+        impact_ms=float(times[swing.impact_frame]),
+        forward_swing_ms=float(times[swing.impact_frame] - times[swing.start_frame]),
+        follow_through_ms=float(times[swing.end_frame] - times[swing.impact_frame]),
+        elbow_angle_at_impact_deg=_joint_angle(
+            impact[RIGHT_SHOULDER], impact[RIGHT_ELBOW], impact[RIGHT_WRIST]),
+        min_right_knee_angle_deg=_min_or_none([
+            _joint_angle(world[f, RIGHT_HIP], world[f, RIGHT_KNEE], world[f, RIGHT_ANKLE])
+            for f in forward_swing
+        ]),
+        shoulder_hip_separation_at_impact_deg=_shoulder_hip_separation(impact),
+        max_shoulder_hip_separation_deg=_max_or_none(
+            [_shoulder_hip_separation(world[f]) for f in frames]),
+    )
