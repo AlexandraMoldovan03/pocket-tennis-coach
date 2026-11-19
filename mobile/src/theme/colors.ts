@@ -10,4 +10,9 @@ export const colors = {
   textPrimary: '#F2F7F4',
   textSecondary: '#A3B8AC',
   textTertiary: '#6F8A7B',
+  // Marks unvalidated heuristics and measurement caveats.
+  caution: '#F2C94C',
+  cautionSoft: 'rgba(242, 201, 76, 0.12)',
+  info: '#7CC4F2',
+  infoSoft: 'rgba(124, 196, 242, 0.12)',
 };

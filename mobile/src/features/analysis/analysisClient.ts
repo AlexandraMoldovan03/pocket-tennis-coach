@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 
 import type { LocalVideo, StrokeType } from '../video/types';
-import type { AnalysisResult, SwingResult } from './types';
+import type { AnalysisResult, FeedbackBasis, FeedbackItem, SwingResult } from './types';
 
 const API_PORT = 8000;
 
@@ -45,7 +45,39 @@ type ApiResponse = {
   };
   swings: ApiSwing[];
   processing_ms: number;
+  feedback?: unknown;
 };
+
+const FEEDBACK_BASES: readonly FeedbackBasis[] = ['within_session', 'heuristic_threshold', 'measurement_quality'];
+
+// Feedback is optional and newer than the rest of the contract, so malformed
+// entries are dropped instead of failing the whole result.
+function toFeedback(raw: unknown): FeedbackItem[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.flatMap((entry): FeedbackItem[] => {
+    if (!entry || typeof entry !== 'object') {
+      return [];
+    }
+    const item = entry as Record<string, unknown>;
+    const basis = FEEDBACK_BASES.find((value) => value === item.basis);
+    if (typeof item.id !== 'string' || typeof item.title !== 'string' ||
+        typeof item.message !== 'string' || !basis) {
+      return [];
+    }
+    return [{
+      id: item.id,
+      category: typeof item.category === 'string' ? item.category : 'other',
+      title: item.title,
+      message: item.message,
+      evidence: item.evidence && typeof item.evidence === 'object'
+        ? (item.evidence as Record<string, unknown>)
+        : {},
+      basis,
+    }];
+  });
+}
 
 function toSwing(swing: ApiSwing): SwingResult {
   return {
@@ -74,6 +106,7 @@ function toResult(response: ApiResponse): AnalysisResult {
     },
     swings: response.swings.map(toSwing),
     processingMs: response.processing_ms,
+    feedback: toFeedback(response.feedback),
   };
 }
 

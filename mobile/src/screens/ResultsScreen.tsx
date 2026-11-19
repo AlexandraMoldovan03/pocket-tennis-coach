@@ -2,6 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
+import { FeedbackSection } from '../components/FeedbackSection';
 import { SecondaryButton } from '../components/SecondaryButton';
 import { StatTile } from '../components/StatTile';
 import { SwingCard } from '../components/SwingCard';
@@ -48,6 +49,11 @@ export function ResultsScreen({ result, onBack, onNewVideo }: ResultsScreenProps
       </View>
 
       <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Feedback</Text>
+        <FeedbackSection feedback={result.feedback} />
+      </View>
+
+      <View style={styles.section}>
         <Text style={styles.sectionTitle}>Swings</Text>
         {swings.length === 0 ? (
           <View style={styles.emptyCard}>
@@ -63,7 +69,8 @@ export function ResultsScreen({ result, onBack, onNewVideo }: ResultsScreenProps
 
       <Text style={styles.disclaimer}>
         Measurements are estimated by MediaPipe from a single 2D video. Impact is approximated as
-        the moment of peak wrist speed; the ball is not tracked.
+        the moment of peak wrist speed; the ball is not tracked. Heuristic recommendations use
+        thresholds that have not yet been validated by a coach.
       </Text>
 
       <SecondaryButton label="Analyze Another Video" icon="video" onPress={onNewVideo} />

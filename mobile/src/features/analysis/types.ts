@@ -15,6 +15,19 @@ export type SwingResult = {
   maxShoulderHipSeparationDeg: number | null;
 };
 
+export type FeedbackBasis = 'within_session' | 'heuristic_threshold' | 'measurement_quality';
+
+// One observation from the server's FeedbackGenerator, with the metric values
+// it is based on in `evidence`.
+export type FeedbackItem = {
+  id: string;
+  category: string;
+  title: string;
+  message: string;
+  evidence: Record<string, unknown>;
+  basis: FeedbackBasis;
+};
+
 export type AnalysisResult = {
   strokeType: StrokeType;
   video: {
@@ -27,4 +40,6 @@ export type AnalysisResult = {
   };
   swings: SwingResult[];
   processingMs: number;
+  // Empty when the server sent no feedback (e.g. an older server version).
+  feedback: FeedbackItem[];
 };
