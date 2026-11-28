@@ -12,7 +12,7 @@ export type AnalyzeVideoResult =
 
 // The analysis server runs on the same computer as the Expo dev server, so its
 // address is derived from Expo's host. EXPO_PUBLIC_API_URL overrides it.
-function getApiUrl(): string | null {
+export function getApiUrl(): string | null {
   const override = process.env.EXPO_PUBLIC_API_URL;
   if (override) {
     return override.replace(/\/$/, '');
@@ -33,7 +33,7 @@ type ApiSwing = {
   max_shoulder_hip_separation_deg: number | null;
 };
 
-type ApiResponse = {
+export type ApiResponse = {
   stroke_type: StrokeType;
   video: {
     width: number;
@@ -46,6 +46,8 @@ type ApiResponse = {
   swings: ApiSwing[];
   processing_ms: number;
   feedback?: unknown;
+  session_id?: string | null;
+  created_at?: string | null;
 };
 
 const FEEDBACK_BASES: readonly FeedbackBasis[] = ['within_session', 'heuristic_threshold', 'measurement_quality'];
@@ -93,7 +95,7 @@ function toSwing(swing: ApiSwing): SwingResult {
   };
 }
 
-function toResult(response: ApiResponse): AnalysisResult {
+export function toResult(response: ApiResponse): AnalysisResult {
   return {
     strokeType: response.stroke_type,
     video: {
@@ -107,6 +109,8 @@ function toResult(response: ApiResponse): AnalysisResult {
     swings: response.swings.map(toSwing),
     processingMs: response.processing_ms,
     feedback: toFeedback(response.feedback),
+    sessionId: typeof response.session_id === 'string' ? response.session_id : null,
+    createdAt: typeof response.created_at === 'string' ? response.created_at : null,
   };
 }
 

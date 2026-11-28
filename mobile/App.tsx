@@ -7,13 +7,18 @@ import { analyzeVideo } from './src/features/analysis/analysisClient';
 import type { AnalysisResult } from './src/features/analysis/types';
 import type { LocalVideo, StrokeType } from './src/features/video/types';
 import { pickVideo } from './src/features/video/videoPicker';
+import { getSession } from './src/features/sessions/sessionsClient';
+import { CompareScreen } from './src/screens/CompareScreen';
+import { HistoryScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ResultsScreen } from './src/screens/ResultsScreen';
 import { VideoSetupScreen } from './src/screens/VideoSetupScreen';
 import { colors } from './src/theme/colors';
 
 // A typed screen state replaces a navigation library while the app has few screens.
-type Screen = 'home' | 'videoSetup' | 'results';
+type Screen = 'home' | 'videoSetup' | 'results' | 'history' | 'compare';
+// Where Back on the results screen returns to.
+type ResultsOrigin = 'videoSetup' | 'history';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -23,6 +28,9 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [resultsOrigin, setResultsOrigin] = useState<ResultsOrigin>('videoSetup');
+  const [compareIds, setCompareIds] = useState<[string, string] | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   // Guards against a second tap opening the library twice before state updates.
   const isPickingRef = useRef(false);
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -65,6 +73,7 @@ export default function App() {
     setIsAnalyzing(false);
     if (result.status === 'success') {
       setAnalysis(result.result);
+      setResultsOrigin('videoSetup');
       setScreen('results');
     } else if (result.status === 'error') {
       setErrorMessage(result.message);
@@ -78,6 +87,23 @@ export default function App() {
   function handleStrokeTypeChange(newStrokeType: StrokeType) {
     setStrokeType(newStrokeType);
     setAnalysis(null);
+  }
+
+  async function openSession(id: string) {
+    setHistoryError(null);
+    const result = await getSession(id);
+    if (result.status === 'success') {
+      setAnalysis(result.data);
+      setResultsOrigin('history');
+      setScreen('results');
+    } else {
+      setHistoryError(result.message);
+    }
+  }
+
+  function openComparison(firstId: string, secondId: string) {
+    setCompareIds([firstId, secondId]);
+    setScreen('compare');
   }
 
   function goHome() {
@@ -94,12 +120,31 @@ export default function App() {
       return (
         <ResultsScreen
           result={analysis}
-          onBack={() => setScreen('videoSetup')}
+          onBack={() => setScreen(resultsOrigin === 'history' ? 'history' : 'videoSetup')}
           onNewVideo={selectVideo}
         />
       );
     }
-    if (screen !== 'home' && video) {
+    if (screen === 'compare' && compareIds) {
+      return (
+        <CompareScreen
+          firstId={compareIds[0]}
+          secondId={compareIds[1]}
+          onBack={() => setScreen('history')}
+        />
+      );
+    }
+    if (screen === 'history') {
+      return (
+        <HistoryScreen
+          onBack={goHome}
+          onOpenSession={openSession}
+          onCompare={openComparison}
+          errorMessage={historyError}
+        />
+      );
+    }
+    if (screen === 'videoSetup' && video) {
       return (
         <VideoSetupScreen
           video={video}
@@ -115,7 +160,16 @@ export default function App() {
         />
       );
     }
-    return <HomeScreen onAnalyzePress={selectVideo} errorMessage={errorMessage} />;
+    return (
+      <HomeScreen
+        onAnalyzePress={selectVideo}
+        onHistoryPress={() => {
+          setHistoryError(null);
+          setScreen('history');
+        }}
+        errorMessage={errorMessage}
+      />
+    );
   }
 
   return (

@@ -4,29 +4,37 @@ Run from ml/:  .venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
 
 The uploaded video is written to a temporary directory, analysed by the
 blackboard pipeline (`blackboard.analyze_video`), and deleted when the request ends.
+The result (metrics and feedback, never the video) is saved to a local SQLite
+session history in `PTC_DATA_DIR` (default `ml/data/`).
 There is no authentication: run it only on a trusted local network.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import shutil
+import statistics
 import tempfile
 import time
 from dataclasses import asdict
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel
 
 from blackboard import AnalysisConfig, ControllerError, analyze_video
 from pose_pipeline import InvalidVideoError
 from pose_pipeline.video_io import SUPPORTED_EXTENSIONS
+from sessions import SessionStore, StoredSession, compare_results
 
 logger = logging.getLogger(__name__)
 
-MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "pose_landmarker_full.task"
+ML_DIR = Path(__file__).resolve().parent.parent
+MODEL_PATH = ML_DIR / "models" / "pose_landmarker_full.task"
+DATA_DIR = Path(os.environ.get("PTC_DATA_DIR", ML_DIR / "data"))
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024  # 1 GB
 CHUNK_BYTES = 1024 * 1024
 
@@ -72,6 +80,58 @@ class AnalysisResponse(BaseModel):
     processing_ms: float
     # Added in Checkpoint 8; older clients ignore it.
     feedback: list[FeedbackResult] = []
+    # Added with the session history; None if the result could not be saved.
+    session_id: str | None = None
+    created_at: str | None = None
+
+
+class SessionSummary(BaseModel):
+    id: str
+    created_at: str
+    stroke_type: StrokeType
+    swing_count: int
+    duration_ms: float
+    median_peak_wrist_speed_mps: float | None
+
+
+class MetricStats(BaseModel):
+    strokes: int
+    median: float | None
+    std: float | None
+
+
+class MetricComparison(BaseModel):
+    metric: str
+    label: str
+    unit: str
+    baseline: MetricStats
+    current: MetricStats
+    median_change: float | None
+    std_change: float | None
+
+
+class FeedbackReference(BaseModel):
+    id: str
+    title: str
+
+
+class ComparisonWarning(BaseModel):
+    id: str
+    message: str
+
+
+class ComparisonResponse(BaseModel):
+    baseline: SessionSummary  # the older session
+    current: SessionSummary  # the newer session
+    metrics: list[MetricComparison]
+    feedback_only_in_baseline: list[FeedbackReference]
+    feedback_only_in_current: list[FeedbackReference]
+    warnings: list[ComparisonWarning]
+
+
+@lru_cache(maxsize=1)
+def get_store() -> SessionStore:
+    return SessionStore(DATA_DIR / "sessions.sqlite3")
 
 
 @app.get("/health")
@@ -97,6 +157,7 @@ def _save_upload(upload: UploadFile, destination: Path) -> None:
 def create_analysis(
     video: UploadFile = File(...),
     stroke_type: StrokeType = Form(...),
+    store: SessionStore = Depends(get_store),
 ) -> AnalysisResponse:
     suffix = Path(video.filename or "").suffix.lower()
     if suffix not in SUPPORTED_EXTENSIONS:
@@ -128,7 +189,7 @@ def create_analysis(
 
     video_metadata = board.video_metadata
     assert video_metadata is not None and board.metrics is not None and board.feedback is not None
-    return AnalysisResponse(
+    response = AnalysisResponse(
         stroke_type=stroke_type,
         video=VideoInfo(
             width=video_metadata.width or 0,
@@ -155,6 +216,68 @@ def create_analysis(
         processing_ms=round((time.perf_counter() - started) * 1000, 0),
         feedback=[FeedbackResult(**asdict(item)) for item in board.feedback],
     )
+    try:
+        session = store.add(stroke_type, response.model_dump(exclude={"session_id", "created_at"}))
+    except Exception:  # noqa: BLE001 - the analysis is still valid without history
+        logger.exception("Could not save the session")
+        return response
+    return response.model_copy(update={"session_id": session.id, "created_at": session.created_at})
+
+
+def _summary(session: StoredSession) -> SessionSummary:
+    swings = session.result["swings"]
+    speeds = [swing["peak_wrist_speed_mps_est"] for swing in swings]
+    median_speed = statistics.median(speeds) if speeds else None
+    return SessionSummary(
+        id=session.id,
+        created_at=session.created_at,
+        stroke_type=session.stroke_type,
+        swing_count=len(swings),
+        duration_ms=session.result["video"]["duration_ms"],
+        median_peak_wrist_speed_mps=None if median_speed is None else round(median_speed, 2),
+    )
+
+
+def _get_session(store: SessionStore, session_id: str) -> StoredSession:
+    session = store.get(session_id)
+    if session is None:
+        raise HTTPException(404, "Session not found.")
+    return session
+
+
+@app.get("/sessions", response_model=list[SessionSummary])
+def list_sessions(store: SessionStore = Depends(get_store)) -> list[SessionSummary]:
+    return [_summary(session) for session in store.list()]
+
+
+@app.get("/sessions/{session_id}", response_model=AnalysisResponse)
+def get_session(session_id: str, store: SessionStore = Depends(get_store)) -> AnalysisResponse:
+    session = _get_session(store, session_id)
+    return AnalysisResponse(**session.result, session_id=session.id, created_at=session.created_at)
+
+
+@app.delete("/sessions/{session_id}", status_code=204)
+def delete_session(session_id: str, store: SessionStore = Depends(get_store)) -> Response:
+    if not store.delete(session_id):
+        raise HTTPException(404, "Session not found.")
+    return Response(status_code=204)
+
+
+@app.get("/comparisons", response_model=ComparisonResponse)
+def compare_sessions(
+    a: str = Query(..., description="Session id"),
+    b: str = Query(..., description="Session id"),
+    store: SessionStore = Depends(get_store),
+) -> ComparisonResponse:
+    """Compares two sessions; the older one is always the baseline."""
+    if a == b:
+        raise HTTPException(400, "Choose two different sessions.")
+    baseline, current = sorted((_get_session(store, a), _get_session(store, b)), key=lambda s: s.created_at)
+    comparison = compare_results(
+        {**baseline.result, "stroke_type": baseline.stroke_type},
+        {**current.result, "stroke_type": current.stroke_type},
+    )
+    return ComparisonResponse(baseline=_summary(baseline), current=_summary(current), **comparison)
 
 
 def _round(value: float | None) -> float | None:

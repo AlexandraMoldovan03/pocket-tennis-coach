@@ -42,4 +42,7 @@ export type AnalysisResult = {
   processingMs: number;
   // Empty when the server sent no feedback (e.g. an older server version).
   feedback: FeedbackItem[];
+  // Set when the server saved the result to its session history.
+  sessionId: string | null;
+  createdAt: string | null;
 };

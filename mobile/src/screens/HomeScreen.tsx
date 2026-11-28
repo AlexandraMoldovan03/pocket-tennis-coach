@@ -1,19 +1,39 @@
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '../components/AppHeader';
 import { CourtIllustration } from '../components/CourtIllustration';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { ProgressCard } from '../components/ProgressCard';
+import { ProgressCard, type ProgressState } from '../components/ProgressCard';
+import { listSessions } from '../features/sessions/sessionsClient';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
 type HomeScreenProps = {
   onAnalyzePress: () => void;
+  onHistoryPress: () => void;
   errorMessage: string | null;
 };
 
-export function HomeScreen({ onAnalyzePress, errorMessage }: HomeScreenProps) {
+export function HomeScreen({ onAnalyzePress, onHistoryPress, errorMessage }: HomeScreenProps) {
+  const [progress, setProgress] = useState<ProgressState>({ status: 'loading' });
+
+  // Reloaded every time Home is shown, so a new analysis appears right away.
+  useEffect(() => {
+    let isActive = true;
+    listSessions().then((result) => {
+      if (isActive) {
+        setProgress(
+          result.status === 'success' ? { status: 'ready', sessions: result.data } : { status: 'unavailable' },
+        );
+      }
+    });
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <AppHeader />
@@ -42,7 +62,7 @@ export function HomeScreen({ onAnalyzePress, errorMessage }: HomeScreenProps) {
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Your progress</Text>
-        <ProgressCard />
+        <ProgressCard state={progress} onPress={onHistoryPress} />
       </View>
     </ScrollView>
   );

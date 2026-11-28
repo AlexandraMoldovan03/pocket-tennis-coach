@@ -4,3 +4,5 @@ __pycache__/
 # Downloaded model weights and generated results
 models/*.task
 output/
+# Local session history (analysis results, never videos)
+data/
