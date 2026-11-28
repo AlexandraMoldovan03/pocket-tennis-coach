@@ -125,6 +125,14 @@ export function evidenceRows(evidence: Record<string, unknown>): EvidenceRow[] {
   if (width !== null && height !== null) {
     rows.push({ label: 'Resolution', value: `${width} × ${height}` });
   }
+  const feetVisible = numberOf(evidence.feet_visible_fraction);
+  if (feetVisible !== null) {
+    rows.push({ label: 'Feet visible', value: `${percent(feetVisible)} of frames` });
+  }
+  const bodyHeight = numberOf(evidence.body_height_px);
+  if (bodyHeight !== null) {
+    rows.push({ label: 'Body height', value: `${bodyHeight} px` });
+  }
   if (Array.isArray(evidence.strokes) && evidence.strokes.length > 0) {
     rows.push({ label: 'Based on', value: `${evidence.strokes.length} strokes` });
   }
@@ -137,6 +145,10 @@ export function evidenceRows(evidence: Record<string, unknown>): EvidenceRow[] {
   const ratioThreshold = numberOf(evidence.threshold_cv) ?? numberOf(evidence.threshold);
   if (ratioThreshold !== null) {
     rows.push({ label: 'Threshold used', value: percent(ratioThreshold) });
+  }
+  const minBody = numberOf(evidence.threshold_px);
+  if (minBody !== null) {
+    rows.push({ label: 'Recommended', value: `≥ ${minBody} px` });
   }
   const minSide = numberOf(evidence.min_short_side_px);
   if (minSide !== null) {

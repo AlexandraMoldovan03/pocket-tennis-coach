@@ -1,7 +1,14 @@
 import Constants from 'expo-constants';
 
 import type { LocalVideo, StrokeType } from '../video/types';
-import type { AnalysisResult, FeedbackBasis, FeedbackItem, SwingResult } from './types';
+import { isCameraViewKind } from './cameraViewPresentation';
+import type {
+  AnalysisResult,
+  CameraView,
+  FeedbackBasis,
+  FeedbackItem,
+  SwingResult,
+} from './types';
 
 const API_PORT = 8000;
 
@@ -48,6 +55,7 @@ export type ApiResponse = {
   feedback?: unknown;
   session_id?: string | null;
   created_at?: string | null;
+  camera_view?: unknown;
 };
 
 const FEEDBACK_BASES: readonly FeedbackBasis[] = ['within_session', 'heuristic_threshold', 'measurement_quality'];
@@ -81,6 +89,28 @@ function toFeedback(raw: unknown): FeedbackItem[] {
   });
 }
 
+function numberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+// Optional like feedback: anything malformed is treated as "not estimated".
+function toCameraView(raw: unknown): CameraView | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const item = raw as Record<string, unknown>;
+  if (!isCameraViewKind(item.view)) {
+    return null;
+  }
+  return {
+    view: item.view,
+    torsoYawDeg: numberOrNull(item.torso_yaw_deg),
+    nearSide: item.near_side === 'left' || item.near_side === 'right' ? item.near_side : null,
+    bodyHeightFraction: numberOrNull(item.body_height_fraction),
+    feetVisibleFraction: numberOrNull(item.feet_visible_fraction),
+  };
+}
+
 function toSwing(swing: ApiSwing): SwingResult {
   return {
     number: swing.number,
@@ -111,6 +141,7 @@ export function toResult(response: ApiResponse): AnalysisResult {
     feedback: toFeedback(response.feedback),
     sessionId: typeof response.session_id === 'string' ? response.session_id : null,
     createdAt: typeof response.created_at === 'string' ? response.created_at : null,
+    cameraView: toCameraView(response.camera_view),
   };
 }
 

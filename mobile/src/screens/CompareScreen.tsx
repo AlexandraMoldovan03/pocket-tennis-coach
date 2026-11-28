@@ -4,6 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 
 import { BackButton } from '../components/BackButton';
 import { MetricComparisonCard } from '../components/MetricComparisonCard';
+import { cameraViewLabel } from '../features/analysis/cameraViewPresentation';
 import { SecondaryButton } from '../components/SecondaryButton';
 import { formatSessionDate, strokeLabel } from '../features/sessions/formatSession';
 import { compareSessions } from '../features/sessions/sessionsClient';
@@ -18,6 +19,8 @@ type CompareScreenProps = {
   onBack: () => void;
 };
 
+const CAMERA_WARNINGS = new Set(['camera_angle', 'different_camera_view', 'different_distance']);
+
 type LoadState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -30,6 +33,9 @@ function SessionChip({ label, session }: { label: string; session: SessionSummar
       <Text style={styles.chipDate}>{formatSessionDate(session.createdAt)}</Text>
       <Text style={styles.chipDetails}>
         {strokeLabel(session.strokeType)} · {session.swingCount} swings
+      </Text>
+      <Text style={styles.chipDetails}>
+        {session.cameraView ? cameraViewLabel(session.cameraView) : 'View not estimated'}
       </Text>
     </View>
   );
@@ -97,7 +103,7 @@ export function CompareScreen({ firstId, secondId, onBack }: CompareScreenProps)
             {comparison.warnings.map((warning) => (
               <View key={warning.id} style={styles.warningRow}>
                 <Feather
-                  name={warning.id === 'camera_angle' ? 'camera' : 'alert-triangle'}
+                  name={CAMERA_WARNINGS.has(warning.id) ? 'camera' : 'alert-triangle'}
                   size={16}
                   color={warning.id === 'camera_angle' ? colors.info : colors.caution}
                 />

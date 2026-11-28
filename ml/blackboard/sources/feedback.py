@@ -14,7 +14,9 @@ from typing import Any
 
 import numpy as np
 
+from stroke_analysis.camera_view import CameraView
 from stroke_analysis.metrics import SwingMetrics
+from stroke_analysis.swings import RIGHT_WRIST
 
 from ..blackboard import Blackboard, FeedbackItem
 from ..knowledge_source import KnowledgeSource
@@ -33,6 +35,10 @@ class FeedbackThresholds:
     max_low_visibility_wrist: float = 0.05
     min_short_side_px: int = 720
     visibility_threshold: float = 0.5
+    min_feet_visible_fraction: float = 0.8
+    # Below this the person fills less of MediaPipe's pose crop than the model
+    # expects, so landmarks get coarser.
+    min_body_height_px: int = 300
 
 
 def _values(metrics: list[SwingMetrics], attribute: str) -> list[tuple[int, float]]:
@@ -56,7 +62,7 @@ def _summary(pairs: list[tuple[int, float]]) -> dict[str, Any]:
 
 class FeedbackGenerator(KnowledgeSource):
     name = "FeedbackGenerator"
-    requires = frozenset({"metrics", "video_metadata", "pose_frames"})
+    requires = frozenset({"metrics", "video_metadata", "pose_frames", "camera_view"})
     produces = frozenset({"feedback"})
 
     def __init__(self, thresholds: FeedbackThresholds | None = None) -> None:
@@ -68,6 +74,7 @@ class FeedbackGenerator(KnowledgeSource):
         items += self._technique(board.metrics)
         items += self._consistency(board.metrics)
         items += self._data_quality(board)
+        items += self._recording_setup(board)
         return {"feedback": items}
 
     def _technique(self, metrics: list[SwingMetrics]) -> list[FeedbackItem]:
@@ -258,6 +265,96 @@ class FeedbackGenerator(KnowledgeSource):
                     ),
                     evidence={"width": metadata.width, "height": metadata.height,
                               "min_short_side_px": t.min_short_side_px},
+                    basis="measurement_quality",
+                ))
+        return items
+
+    # What each view means for the measurements. Rotation and knee bend are
+    # measured from 3D landmarks; the part of a movement that happens towards
+    # the camera comes from MediaPipe's depth estimate, its least precise output.
+    _VIEW_NOTES = {
+        "front": (
+            "Filmed from the front",
+            "Knee bend and shoulder turn happen mostly towards the camera from here, so they rely "
+            "on estimated depth. Filming from the side or at an angle measures them more directly.",
+        ),
+        "back": (
+            "Filmed from behind",
+            "Knee bend and shoulder turn happen mostly towards the camera from here, so they rely "
+            "on estimated depth. Filming from the side or at an angle measures them more directly.",
+        ),
+        "front_oblique": (
+            "Filmed at an angle from the front",
+            "Knee bend and shoulder turn are both partly visible in the image, a reasonable setup "
+            "for this analysis.",
+        ),
+        "back_oblique": (
+            "Filmed at an angle from behind",
+            "Knee bend and shoulder turn are both partly visible in the image, a reasonable setup "
+            "for this analysis.",
+        ),
+        "side": (
+            "Filmed from the side",
+            "Knee bend and shoulder turn move mostly across the image from here, so they are "
+            "measured with the least reliance on estimated depth.",
+        ),
+    }
+
+    def _recording_setup(self, board: Blackboard) -> list[FeedbackItem]:
+        t = self.thresholds
+        view: CameraView | None = board.camera_view
+        metadata = board.video_metadata
+        assert view is not None and metadata is not None
+        items: list[FeedbackItem] = []
+
+        if view.view != "unknown" and view.torso_yaw_deg is not None:
+            title, note = self._VIEW_NOTES[view.view]
+            message = f"You face about {view.torso_yaw_deg:.0f}° away from the camera between strokes. {note}"
+            racket_side = "right" if board.config.racket_wrist == RIGHT_WRIST else "left"
+            if view.near_side is not None and view.near_side != racket_side:
+                message += " Your racket arm is on the far side of your body, so it may be hidden at times."
+            items.append(FeedbackItem(
+                id="camera_view",
+                category="data_quality",
+                title=title,
+                message=message,
+                evidence={
+                    "view": view.view,
+                    "torso_yaw_deg": round(view.torso_yaw_deg, 1),
+                    "yaw_spread_deg": None if view.yaw_spread_deg is None else round(view.yaw_spread_deg, 1),
+                    "near_side": view.near_side,
+                    "frames_used": view.frames_used,
+                },
+                basis="measurement_quality",
+            ))
+
+        if view.feet_visible_fraction is not None and view.feet_visible_fraction < t.min_feet_visible_fraction:
+            items.append(FeedbackItem(
+                id="feet_out_of_frame",
+                category="data_quality",
+                title="Feet not always in view",
+                message=(
+                    f"Both ankles were visible in {view.feet_visible_fraction * 100:.0f}% of frames. "
+                    f"Keep your feet in the frame so knee angles can be measured."
+                ),
+                evidence={"feet_visible_fraction": round(view.feet_visible_fraction, 3),
+                          "threshold": t.min_feet_visible_fraction},
+                basis="measurement_quality",
+            ))
+
+        if view.body_height_fraction is not None and metadata.height:
+            body_px = view.body_height_fraction * metadata.height
+            if body_px < t.min_body_height_px:
+                items.append(FeedbackItem(
+                    id="player_small_in_frame",
+                    category="data_quality",
+                    title="You appear small in the video",
+                    message=(
+                        f"From nose to ankles you span about {body_px:.0f} pixels of the frame height. "
+                        f"Moving the camera closer gives more precise landmarks."
+                    ),
+                    evidence={"body_height_px": round(body_px), "threshold_px": t.min_body_height_px,
+                              "body_height_fraction": round(view.body_height_fraction, 3)},
                     basis="measurement_quality",
                 ))
         return items

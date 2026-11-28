@@ -1,3 +1,4 @@
+import type { CameraViewKind } from '../analysis/types';
 import type { StrokeType } from '../video/types';
 
 // Saved analyses on the local analysis server, and comparisons between them.
@@ -9,6 +10,7 @@ export type SessionSummary = {
   swingCount: number;
   durationMs: number;
   medianPeakWristSpeedMps: number | null;
+  cameraView: CameraViewKind | null;
 };
 
 export type MetricStats = {

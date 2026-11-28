@@ -29,6 +29,7 @@ from blackboard import AnalysisConfig, ControllerError, analyze_video
 from pose_pipeline import InvalidVideoError
 from pose_pipeline.video_io import SUPPORTED_EXTENSIONS
 from sessions import SessionStore, StoredSession, compare_results
+from stroke_analysis.camera_view import CameraView
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +74,16 @@ class FeedbackResult(BaseModel):
     basis: str
 
 
+class CameraViewResult(BaseModel):
+    view: Literal["front", "front_oblique", "side", "back_oblique", "back", "unknown"]
+    torso_yaw_deg: float | None
+    yaw_spread_deg: float | None
+    near_side: Literal["left", "right"] | None
+    body_height_fraction: float | None
+    feet_visible_fraction: float | None
+    frames_used: int
+
+
 class AnalysisResponse(BaseModel):
     stroke_type: StrokeType
     video: VideoInfo
@@ -83,6 +94,8 @@ class AnalysisResponse(BaseModel):
     # Added with the session history; None if the result could not be saved.
     session_id: str | None = None
     created_at: str | None = None
+    # Added with camera-view estimation; None for sessions saved before it.
+    camera_view: CameraViewResult | None = None
 
 
 class SessionSummary(BaseModel):
@@ -92,6 +105,7 @@ class SessionSummary(BaseModel):
     swing_count: int
     duration_ms: float
     median_peak_wrist_speed_mps: float | None
+    camera_view: str | None = None
 
 
 class MetricStats(BaseModel):
@@ -215,6 +229,7 @@ def create_analysis(
         ],
         processing_ms=round((time.perf_counter() - started) * 1000, 0),
         feedback=[FeedbackResult(**asdict(item)) for item in board.feedback],
+        camera_view=_camera_view_result(board.camera_view),
     )
     try:
         session = store.add(stroke_type, response.model_dump(exclude={"session_id", "created_at"}))
@@ -235,6 +250,7 @@ def _summary(session: StoredSession) -> SessionSummary:
         swing_count=len(swings),
         duration_ms=session.result["video"]["duration_ms"],
         median_peak_wrist_speed_mps=None if median_speed is None else round(median_speed, 2),
+        camera_view=(session.result.get("camera_view") or {}).get("view"),
     )
 
 
@@ -280,5 +296,19 @@ def compare_sessions(
     return ComparisonResponse(baseline=_summary(baseline), current=_summary(current), **comparison)
 
 
-def _round(value: float | None) -> float | None:
-    return None if value is None else round(value, 1)
+def _round(value: float | None, digits: int = 1) -> float | None:
+    return None if value is None else round(value, digits)
+
+
+def _camera_view_result(view: CameraView | None) -> CameraViewResult | None:
+    if view is None:
+        return None
+    return CameraViewResult(
+        view=view.view,
+        torso_yaw_deg=_round(view.torso_yaw_deg),
+        yaw_spread_deg=_round(view.yaw_spread_deg),
+        near_side=view.near_side,
+        body_height_fraction=_round(view.body_height_fraction, 3),
+        feet_visible_fraction=_round(view.feet_visible_fraction, 3),
+        frames_used=view.frames_used,
+    )

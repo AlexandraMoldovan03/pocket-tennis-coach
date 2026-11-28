@@ -28,6 +28,19 @@ export type FeedbackItem = {
   basis: FeedbackBasis;
 };
 
+export type CameraViewKind = 'front' | 'front_oblique' | 'side' | 'back_oblique' | 'back' | 'unknown';
+
+// Where the camera stood relative to the player, estimated by the server from
+// the torso orientation between strokes.
+export type CameraView = {
+  view: CameraViewKind;
+  // 0 = facing the camera, 90 = side on, 180 = back to the camera.
+  torsoYawDeg: number | null;
+  nearSide: 'left' | 'right' | null;
+  bodyHeightFraction: number | null;
+  feetVisibleFraction: number | null;
+};
+
 export type AnalysisResult = {
   strokeType: StrokeType;
   video: {
@@ -45,4 +58,6 @@ export type AnalysisResult = {
   // Set when the server saved the result to its session history.
   sessionId: string | null;
   createdAt: string | null;
+  // Null for results saved before camera-view estimation existed.
+  cameraView: CameraView | null;
 };

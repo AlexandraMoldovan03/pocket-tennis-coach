@@ -1,4 +1,5 @@
 import { getApiUrl, toResult, type ApiResponse } from '../analysis/analysisClient';
+import { isCameraViewKind } from '../analysis/cameraViewPresentation';
 import type { AnalysisResult } from '../analysis/types';
 import type { StrokeType } from '../video/types';
 import type { MetricStats, SessionComparison, SessionSummary } from './types';
@@ -14,6 +15,7 @@ type ApiSessionSummary = {
   swing_count: number;
   duration_ms: number;
   median_peak_wrist_speed_mps: number | null;
+  camera_view?: string | null;
 };
 
 type ApiComparison = {
@@ -41,6 +43,7 @@ function toSummary(raw: ApiSessionSummary): SessionSummary {
     swingCount: raw.swing_count,
     durationMs: raw.duration_ms,
     medianPeakWristSpeedMps: raw.median_peak_wrist_speed_mps,
+    cameraView: isCameraViewKind(raw.camera_view) ? raw.camera_view : null,
   };
 }
 

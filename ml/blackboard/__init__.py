@@ -1,7 +1,7 @@
 """Blackboard architecture for stroke analysis.
 
-Knowledge sources (PoseEstimator, StrokeDetector, BiomechanicsAnalyzer,
-FeedbackGenerator) read and write a shared Blackboard; the Controller runs
+Knowledge sources (PoseEstimator, StrokeDetector, CameraViewEstimator,
+BiomechanicsAnalyzer, FeedbackGenerator) read and write a shared Blackboard; the Controller runs
 whichever source has its inputs available. Framework-free: no FastAPI, Expo or
 networking here.
 """

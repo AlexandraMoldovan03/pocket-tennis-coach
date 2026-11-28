@@ -8,14 +8,26 @@ from stroke_analysis.landmarks import LandmarkSeries
 
 from .blackboard import AnalysisConfig, Blackboard, VideoMetadata
 from .controller import Controller
-from .sources import BiomechanicsAnalyzer, FeedbackGenerator, PoseEstimator, StrokeDetector
+from .sources import (
+    BiomechanicsAnalyzer,
+    CameraViewEstimator,
+    FeedbackGenerator,
+    PoseEstimator,
+    StrokeDetector,
+)
 
-GOAL = frozenset({"video_metadata", "pose_frames", "strokes", "metrics", "feedback"})
+GOAL = frozenset({"video_metadata", "pose_frames", "strokes", "camera_view", "metrics", "feedback"})
 
 
 def build_controller() -> Controller:
     return Controller(
-        [PoseEstimator(), StrokeDetector(), BiomechanicsAnalyzer(), FeedbackGenerator()],
+        [
+            PoseEstimator(),
+            StrokeDetector(),
+            CameraViewEstimator(),
+            BiomechanicsAnalyzer(),
+            FeedbackGenerator(),
+        ],
         goal=GOAL,
     )
 

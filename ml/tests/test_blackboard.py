@@ -10,6 +10,7 @@ from blackboard import AnalysisConfig, Blackboard, Controller, ControllerError, 
 from blackboard.pipeline import GOAL, analyze_pose_frames, build_controller
 from blackboard.sources import (
     BiomechanicsAnalyzer,
+    CameraViewEstimator,
     FeedbackGenerator,
     PoseEstimator,
     StrokeDetector,
@@ -99,6 +100,7 @@ class FeedbackGeneratorTest(unittest.TestCase):
     def _board(self) -> Blackboard:
         board = Blackboard.from_landmarks(_series(), AnalysisConfig())
         board.write("StrokeDetector", StrokeDetector().contribute(board), 0)
+        board.write("CameraViewEstimator", CameraViewEstimator().contribute(board), 0)
         board.write("BiomechanicsAnalyzer", BiomechanicsAnalyzer().contribute(board), 0)
         return board
 
@@ -113,6 +115,7 @@ class FeedbackGeneratorTest(unittest.TestCase):
         board = Blackboard.from_landmarks(_series(), AnalysisConfig())
         board.write("x", {"smoothed_pose": board.pose_frames, "strokes": [],
                           "peak_threshold_mps": 2.0, "metrics": []}, 0)
+        board.write("CameraViewEstimator", CameraViewEstimator().contribute(board), 0)
         ids = [item.id for item in FeedbackGenerator().contribute(board)["feedback"]]
         self.assertIn("no_strokes", ids)
         self.assertNotIn("speed_consistency", ids)
@@ -180,8 +183,9 @@ class ControllerTest(unittest.TestCase):
         board = analyze_pose_frames(_series(), AnalysisConfig())
         self.assertTrue(GOAL <= board.available())
         self.assertEqual([entry.source for entry in board.history],
-                         ["StrokeDetector", "BiomechanicsAnalyzer", "FeedbackGenerator"])
-        self.assertEqual(len(build_controller()._sources), 4)
+                         ["StrokeDetector", "CameraViewEstimator", "BiomechanicsAnalyzer",
+                          "FeedbackGenerator"])
+        self.assertEqual(len(build_controller()._sources), 5)
 
 
 if __name__ == "__main__":

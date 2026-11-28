@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Literal
 
+from stroke_analysis.camera_view import CameraView
 from stroke_analysis.landmarks import LandmarkSeries
 from stroke_analysis.metrics import SwingMetrics
 from stroke_analysis.swings import RIGHT_WRIST, Swing
@@ -76,6 +77,7 @@ class Blackboard:
     smoothed_pose: LandmarkSeries | None = None
     strokes: list[Swing] | None = None
     peak_threshold_mps: float | None = None
+    camera_view: CameraView | None = None
     metrics: list[SwingMetrics] | None = None
     feedback: list[FeedbackItem] | None = None
 

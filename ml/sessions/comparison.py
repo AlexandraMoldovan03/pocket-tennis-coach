@@ -4,7 +4,8 @@ The comparison is descriptive: it reports how each metric's median and spread
 changed, and which feedback items appear in only one session. It does not say
 whether a change is better or worse, because the thresholds behind such a
 judgement are not validated. Warnings flag differences in recording conditions
-that can explain a change on their own (2D measurements depend on the camera).
+that can explain a change on their own, including a different camera position
+(estimated by the CameraViewEstimator when the session was analysed).
 """
 
 from __future__ import annotations
@@ -23,6 +24,17 @@ METRICS: tuple[tuple[str, str, str], ...] = (
 
 MIN_STROKES = 3
 FPS_RELATIVE_TOLERANCE = 0.2
+# Heuristic tolerances for "filmed from a similar position".
+YAW_TOLERANCE_DEG = 30.0
+BODY_SIZE_RATIO_TOLERANCE = 1.5
+
+VIEW_LABELS = {
+    "front": "front",
+    "front_oblique": "front at an angle",
+    "side": "side",
+    "back_oblique": "behind at an angle",
+    "back": "behind",
+}
 
 
 def _stats(swings: list[dict[str, Any]], key: str) -> dict[str, Any]:
@@ -67,10 +79,40 @@ def _warnings(baseline: dict[str, Any], current: dict[str, Any]) -> list[dict[st
             "id": "different_frame_rate",
             "message": "The videos have different frame rates, which affects speed estimates.",
         })
-    warnings.append({
-        "id": "camera_angle",
-        "message": "Angles are measured in 2D. Film both sessions from a similar position for a fair comparison.",
-    })
+    warnings += _camera_warnings(baseline.get("camera_view"), current.get("camera_view"))
+    return warnings
+
+
+def _known_view(view: dict[str, Any] | None) -> bool:
+    return bool(view) and view.get("view") in VIEW_LABELS and view.get("torso_yaw_deg") is not None
+
+
+def _camera_warnings(old: dict[str, Any] | None, new: dict[str, Any] | None) -> list[dict[str, str]]:
+    if not (_known_view(old) and _known_view(new)):
+        return [{
+            "id": "camera_angle",
+            "message": "The camera position is unknown for at least one session. "
+                       "Film both sessions from a similar position for a fair comparison.",
+        }]
+    assert old is not None and new is not None
+    warnings: list[dict[str, str]] = []
+    yaw_difference = abs(float(new["torso_yaw_deg"]) - float(old["torso_yaw_deg"]))
+    sides_differ = None not in (old.get("near_side"), new.get("near_side")) and old["near_side"] != new["near_side"]
+    if yaw_difference > YAW_TOLERANCE_DEG or sides_differ:
+        detail = f"about {yaw_difference:.0f}° apart" if not sides_differ else "from opposite sides"
+        warnings.append({
+            "id": "different_camera_view",
+            "message": f"The sessions were filmed from different positions "
+                       f"({VIEW_LABELS[old['view']]} vs {VIEW_LABELS[new['view']]}, {detail}). "
+                       f"Some changes may come from the camera rather than your stroke.",
+        })
+    old_size, new_size = old.get("body_height_fraction"), new.get("body_height_fraction")
+    if old_size and new_size and max(old_size, new_size) / min(old_size, new_size) > BODY_SIZE_RATIO_TOLERANCE:
+        warnings.append({
+            "id": "different_distance",
+            "message": "You appear at clearly different sizes in the two videos, so the camera distance "
+                       "changed; landmark precision may differ.",
+        })
     return warnings
 
 

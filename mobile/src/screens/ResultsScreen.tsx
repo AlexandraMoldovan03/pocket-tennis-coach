@@ -2,6 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
+import { CameraViewCard } from '../components/CameraViewCard';
 import { FeedbackSection } from '../components/FeedbackSection';
 import { SecondaryButton } from '../components/SecondaryButton';
 import { StatTile } from '../components/StatTile';
@@ -21,6 +22,9 @@ const STROKE_LABELS = { forehand: 'Forehand', backhand: 'Backhand', serve: 'Serv
 
 export function ResultsScreen({ result, onBack, onNewVideo }: ResultsScreenProps) {
   const { swings, video } = result;
+  // The camera-view note is shown in the camera card rather than in the list.
+  const cameraNote = result.feedback.find((item) => item.id === 'camera_view') ?? null;
+  const feedback = result.feedback.filter((item) => item.id !== 'camera_view');
   const posePercent = video.frames > 0 ? Math.round((video.framesWithPose / video.frames) * 100) : 0;
   const averageSpeed =
     swings.length > 0
@@ -50,7 +54,12 @@ export function ResultsScreen({ result, onBack, onNewVideo }: ResultsScreenProps
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Feedback</Text>
-        <FeedbackSection feedback={result.feedback} />
+        <FeedbackSection feedback={feedback} />
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Camera setup</Text>
+        <CameraViewCard camera={result.cameraView} note={cameraNote?.message ?? null} />
       </View>
 
       <View style={styles.section}>
