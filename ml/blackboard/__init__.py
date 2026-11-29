@@ -1,15 +1,16 @@
 """Blackboard architecture for stroke analysis.
 
 Knowledge sources (PoseEstimator, StrokeDetector, CameraViewEstimator,
-BiomechanicsAnalyzer, FeedbackGenerator) read and write a shared Blackboard; the Controller runs
-whichever source has its inputs available. Framework-free: no FastAPI, Expo or
+StrokeKinematics, BiomechanicsAnalyzer, FeedbackGenerator, ReferenceComparator)
+read and write a shared Blackboard; the Controller runs whichever source has
+its inputs available. Framework-free: no FastAPI, Expo or
 networking here.
 """
 
 from .blackboard import AnalysisConfig, Blackboard, Contribution, FeedbackItem, VideoMetadata
 from .controller import Controller, ControllerError
 from .knowledge_source import KnowledgeSource
-from .pipeline import analyze_pose_frames, analyze_video, build_controller
+from .pipeline import analyze_pose_frames, analyze_video, build_controller, compare_with_reference
 
 __all__ = [
     "AnalysisConfig",
@@ -23,4 +24,5 @@ __all__ = [
     "analyze_pose_frames",
     "analyze_video",
     "build_controller",
+    "compare_with_reference",
 ]

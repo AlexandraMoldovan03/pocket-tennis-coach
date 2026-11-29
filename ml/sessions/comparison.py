@@ -83,6 +83,32 @@ def _warnings(baseline: dict[str, Any], current: dict[str, Any]) -> list[dict[st
     return warnings
 
 
+def reference_warnings(session: dict[str, Any], reference: dict[str, Any]) -> list[dict[str, str]]:
+    """Recording differences that matter when comparing with a reference."""
+    warnings: list[dict[str, str]] = [{
+        "id": "same_hand",
+        "message": "The comparison assumes both players hit with the same hand.",
+    }]
+    if session["stroke_type"] != reference["stroke_type"]:
+        warnings.append({
+            "id": "different_stroke_type",
+            "message": "The reference is a different stroke type, so the movements are not comparable.",
+        })
+    if len(reference["swings"]) < MIN_STROKES:
+        warnings.append({
+            "id": "few_reference_strokes",
+            "message": f"The reference has fewer than {MIN_STROKES} strokes, so its template may not be typical.",
+        })
+    old_fps, new_fps = float(reference["video"].get("fps") or 0), float(session["video"].get("fps") or 0)
+    if old_fps > 0 and new_fps > 0 and abs(new_fps - old_fps) / old_fps > FPS_RELATIVE_TOLERANCE:
+        warnings.append({
+            "id": "different_frame_rate",
+            "message": "The videos have different frame rates, which affects speed estimates.",
+        })
+    warnings += _camera_warnings(reference.get("camera_view"), session.get("camera_view"))
+    return warnings
+
+
 def _known_view(view: dict[str, Any] | None) -> bool:
     return bool(view) and view.get("view") in VIEW_LABELS and view.get("torso_yaw_deg") is not None
 

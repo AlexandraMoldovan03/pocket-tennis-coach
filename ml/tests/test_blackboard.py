@@ -183,9 +183,10 @@ class ControllerTest(unittest.TestCase):
         board = analyze_pose_frames(_series(), AnalysisConfig())
         self.assertTrue(GOAL <= board.available())
         self.assertEqual([entry.source for entry in board.history],
-                         ["StrokeDetector", "CameraViewEstimator", "BiomechanicsAnalyzer",
-                          "FeedbackGenerator"])
-        self.assertEqual(len(build_controller()._sources), 5)
+                         ["StrokeDetector", "CameraViewEstimator", "StrokeKinematics",
+                          "BiomechanicsAnalyzer", "FeedbackGenerator"])
+        self.assertIsNone(board.reference_comparison)  # no reference was given
+        self.assertEqual(len(build_controller()._sources), 7)
 
 
 if __name__ == "__main__":

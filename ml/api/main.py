@@ -22,14 +22,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from pydantic import BaseModel, Field
 
-from blackboard import AnalysisConfig, ControllerError, analyze_video
+from blackboard import AnalysisConfig, ControllerError, analyze_video, compare_with_reference
 from pose_pipeline import InvalidVideoError
 from pose_pipeline.video_io import SUPPORTED_EXTENSIONS
-from sessions import SessionStore, StoredSession, compare_results
+from sessions import SessionStore, StoredSession, compare_results, reference_warnings
 from stroke_analysis.camera_view import CameraView
+from stroke_analysis.curves import StrokeCurve
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,15 @@ CHUNK_BYTES = 1024 * 1024
 StrokeType = Literal["forehand", "backhand", "serve"]
 
 app = FastAPI(title="PocketTennisCoach local analysis")
+
+
+@app.middleware("http")
+async def no_store(request: Request, call_next):  # type: ignore[no-untyped-def]
+    """Session data changes with every analysis; stop clients (iOS URL cache)
+    from showing an older list."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 class VideoInfo(BaseModel):
@@ -96,6 +106,8 @@ class AnalysisResponse(BaseModel):
     created_at: str | None = None
     # Added with camera-view estimation; None for sessions saved before it.
     camera_view: CameraViewResult | None = None
+    # Set on sessions loaded from the history that were marked as a reference.
+    reference_label: str | None = None
 
 
 class SessionSummary(BaseModel):
@@ -106,6 +118,71 @@ class SessionSummary(BaseModel):
     duration_ms: float
     median_peak_wrist_speed_mps: float | None
     camera_view: str | None = None
+    reference_label: str | None = None
+    # False for sessions saved before stroke curves were stored; they cannot
+    # take part in a reference comparison.
+    has_curves: bool = False
+
+
+class ReferenceLabel(BaseModel):
+    label: str = Field(min_length=1, max_length=40)
+
+
+class ReferenceChannel(BaseModel):
+    channel: str
+    label: str
+    unit: str
+    moment: str
+    user_value: float | None
+    reference_value: float | None
+    difference: float | None
+    mean_abs_difference: float | None
+
+
+class ReferenceDifference(BaseModel):
+    channel: str
+    difference: float
+    message: str
+
+
+class ReferenceStroke(BaseModel):
+    number: int
+    deviation_deg: float
+    forward_swing_ms: float
+    follow_through_ms: float
+
+
+class ReferenceTiming(BaseModel):
+    user_forward_swing_ms: float | None
+    reference_forward_swing_ms: float
+    user_follow_through_ms: float | None
+    reference_follow_through_ms: float
+
+
+class AlignedChannel(BaseModel):
+    reference: list[float]
+    user: list[float]
+
+
+class AlignedCurve(BaseModel):
+    user_stroke: int
+    t_ms: list[float]
+    impact_index: int
+    channels: dict[str, AlignedChannel]
+
+
+class ReferenceComparisonResponse(BaseModel):
+    session: SessionSummary
+    reference: SessionSummary
+    reference_stroke: int
+    closest_stroke: int
+    deviation_deg_median: float | None
+    strokes: list[ReferenceStroke]
+    channels: list[ReferenceChannel]
+    differences: list[ReferenceDifference]
+    timing: ReferenceTiming
+    aligned_curve: AlignedCurve
+    warnings: list["ComparisonWarning"]
 
 
 class MetricStats(BaseModel):
@@ -231,8 +308,11 @@ def create_analysis(
         feedback=[FeedbackResult(**asdict(item)) for item in board.feedback],
         camera_view=_camera_view_result(board.camera_view),
     )
+    stored = response.model_dump(exclude={"session_id", "created_at", "reference_label"})
+    # Curves are kept for reference comparisons but not sent to the app.
+    stored["stroke_curves"] = [curve.to_dict() for curve in board.stroke_curves or []]
     try:
-        session = store.add(stroke_type, response.model_dump(exclude={"session_id", "created_at"}))
+        session = store.add(stroke_type, stored)
     except Exception:  # noqa: BLE001 - the analysis is still valid without history
         logger.exception("Could not save the session")
         return response
@@ -251,6 +331,8 @@ def _summary(session: StoredSession) -> SessionSummary:
         duration_ms=session.result["video"]["duration_ms"],
         median_peak_wrist_speed_mps=None if median_speed is None else round(median_speed, 2),
         camera_view=(session.result.get("camera_view") or {}).get("view"),
+        reference_label=session.reference_label,
+        has_curves=bool(session.result.get("stroke_curves")),
     )
 
 
@@ -269,7 +351,27 @@ def list_sessions(store: SessionStore = Depends(get_store)) -> list[SessionSumma
 @app.get("/sessions/{session_id}", response_model=AnalysisResponse)
 def get_session(session_id: str, store: SessionStore = Depends(get_store)) -> AnalysisResponse:
     session = _get_session(store, session_id)
-    return AnalysisResponse(**session.result, session_id=session.id, created_at=session.created_at)
+    # The stored values for these keys (if any) are replaced by the store's own.
+    return AnalysisResponse(**{**session.result, "session_id": session.id, "created_at": session.created_at,
+                               "reference_label": session.reference_label})
+
+
+@app.put("/sessions/{session_id}/reference", response_model=SessionSummary)
+def mark_reference(session_id: str, body: ReferenceLabel,
+                   store: SessionStore = Depends(get_store)) -> SessionSummary:
+    """Marks a session as a reference, e.g. a coach's or a professional's strokes."""
+    session = store.set_reference_label(session_id, body.label.strip())
+    if session is None:
+        raise HTTPException(404, "Session not found.")
+    return _summary(session)
+
+
+@app.delete("/sessions/{session_id}/reference", response_model=SessionSummary)
+def unmark_reference(session_id: str, store: SessionStore = Depends(get_store)) -> SessionSummary:
+    session = store.set_reference_label(session_id, None)
+    if session is None:
+        raise HTTPException(404, "Session not found.")
+    return _summary(session)
 
 
 @app.delete("/sessions/{session_id}", status_code=204)
@@ -296,6 +398,36 @@ def compare_sessions(
     return ComparisonResponse(baseline=_summary(baseline), current=_summary(current), **comparison)
 
 
+@app.get("/reference-comparisons", response_model=ReferenceComparisonResponse)
+def compare_with_reference_session(
+    session: str = Query(..., description="Session id of the player"),
+    reference: str = Query(..., description="Session id of the reference"),
+    store: SessionStore = Depends(get_store),
+) -> ReferenceComparisonResponse:
+    """Aligns the player's strokes with the reference template (DTW) on the blackboard."""
+    if session == reference:
+        raise HTTPException(400, "Choose a reference different from the session.")
+    player, model = _get_session(store, session), _get_session(store, reference)
+    curves = [StrokeCurve.from_dict(item) for item in player.result.get("stroke_curves") or []]
+    reference_curves = [StrokeCurve.from_dict(item) for item in model.result.get("stroke_curves") or []]
+    if not curves or not reference_curves:
+        raise HTTPException(
+            409, "One of the sessions has no stroke curves (no strokes, or analysed before this feature). "
+                 "Analyse that video again.")
+    try:
+        board = compare_with_reference(curves, reference_curves)
+    except ControllerError as error:
+        logger.warning("Reference comparison failed: %s", error)
+        raise HTTPException(422, "The strokes could not be compared: too few body angles were measured.") from error
+    assert board.reference_comparison is not None
+    warnings = reference_warnings(
+        {**player.result, "stroke_type": player.stroke_type},
+        {**model.result, "stroke_type": model.stroke_type},
+    )
+    return ReferenceComparisonResponse(
+        session=_summary(player), reference=_summary(model), warnings=warnings, **board.reference_comparison)
+
+
 def _round(value: float | None, digits: int = 1) -> float | None:
     return None if value is None else round(value, digits)
 
@@ -305,7 +437,8 @@ def _camera_view_result(view: CameraView | None) -> CameraViewResult | None:
         return None
     return CameraViewResult(
         view=view.view,
-        torso_yaw_deg=_round(view.torso_yaw_deg),
+        # Whole degrees, like the feedback message, so both show the same number.
+        torso_yaw_deg=_round(view.torso_yaw_deg, 0),
         yaw_spread_deg=_round(view.yaw_spread_deg),
         near_side=view.near_side,
         body_height_fraction=_round(view.body_height_fraction, 3),

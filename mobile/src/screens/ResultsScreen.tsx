@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BackButton } from '../components/BackButton';
 import { CameraViewCard } from '../components/CameraViewCard';
 import { FeedbackSection } from '../components/FeedbackSection';
+import { ReferenceCard } from '../components/ReferenceCard';
 import { SecondaryButton } from '../components/SecondaryButton';
 import { StatTile } from '../components/StatTile';
 import { SwingCard } from '../components/SwingCard';
@@ -16,11 +17,20 @@ type ResultsScreenProps = {
   result: AnalysisResult;
   onBack: () => void;
   onNewVideo: () => void;
+  // Opens the reference picker for this saved session.
+  onCompareWithReference: () => void;
+  onReferenceLabelChange: (label: string | null) => void;
 };
 
 const STROKE_LABELS = { forehand: 'Forehand', backhand: 'Backhand', serve: 'Serve' } as const;
 
-export function ResultsScreen({ result, onBack, onNewVideo }: ResultsScreenProps) {
+export function ResultsScreen({
+  result,
+  onBack,
+  onNewVideo,
+  onCompareWithReference,
+  onReferenceLabelChange,
+}: ResultsScreenProps) {
   const { swings, video } = result;
   // The camera-view note is shown in the camera card rather than in the list.
   const cameraNote = result.feedback.find((item) => item.id === 'camera_view') ?? null;
@@ -32,7 +42,12 @@ export function ResultsScreen({ result, onBack, onNewVideo }: ResultsScreenProps
       : null;
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView
+      contentContainerStyle={styles.content}
+      // The reference name field sits low on the screen; keep it above the keyboard.
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+    >
       <BackButton onPress={onBack} accessibilityLabel="Back to video setup" />
 
       <View style={styles.hero}>
@@ -61,6 +76,19 @@ export function ResultsScreen({ result, onBack, onNewVideo }: ResultsScreenProps
         <Text style={styles.sectionTitle}>Camera setup</Text>
         <CameraViewCard camera={result.cameraView} note={cameraNote?.message ?? null} />
       </View>
+
+      {result.sessionId && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Reference</Text>
+          <ReferenceCard
+            key={result.sessionId}
+            sessionId={result.sessionId}
+            initialLabel={result.referenceLabel}
+            onCompare={onCompareWithReference}
+            onLabelChange={onReferenceLabelChange}
+          />
+        </View>
+      )}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Swings</Text>

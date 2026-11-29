@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from stroke_analysis.camera_view import CameraView
+from stroke_analysis.curves import StrokeCurve
 from stroke_analysis.landmarks import LandmarkSeries
 from stroke_analysis.metrics import SwingMetrics
 from stroke_analysis.swings import RIGHT_WRIST, Swing
@@ -62,13 +63,17 @@ class Blackboard:
     Input modes:
     - raw video: `video_path` is set and `PoseEstimator` fills `pose_frames`;
     - precomputed landmarks: `pose_frames` is set from the start (for example
-      by a future on-device MediaPipe client) and pose estimation is skipped.
+      by a future on-device MediaPipe client) and pose estimation is skipped;
+    - reference comparison: `stroke_curves` of a stored session and
+      `reference_curves` of a reference session are set from the start, and
+      only the ReferenceComparator can contribute.
     """
 
     config: AnalysisConfig = field(default_factory=AnalysisConfig)
 
     # Inputs
     video_path: Path | None = None
+    reference_curves: list[StrokeCurve] | None = None
     pose_origin: PoseOrigin | None = None
 
     # Data written by knowledge sources
@@ -78,8 +83,10 @@ class Blackboard:
     strokes: list[Swing] | None = None
     peak_threshold_mps: float | None = None
     camera_view: CameraView | None = None
+    stroke_curves: list[StrokeCurve] | None = None
     metrics: list[SwingMetrics] | None = None
     feedback: list[FeedbackItem] | None = None
+    reference_comparison: dict[str, Any] | None = None
 
     # Execution trace kept for explainability and per-stage timing
     history: list[Contribution] = field(default_factory=list)
@@ -100,6 +107,15 @@ class Blackboard:
         board = cls(config=config, pose_frames=pose_frames, pose_origin="precomputed")
         board.video_metadata = video_metadata or metadata_from_landmarks(pose_frames)
         return board
+
+    @classmethod
+    def from_curves(
+        cls,
+        stroke_curves: list[StrokeCurve],
+        reference_curves: list[StrokeCurve],
+        config: AnalysisConfig,
+    ) -> Blackboard:
+        return cls(config=config, stroke_curves=stroke_curves, reference_curves=reference_curves)
 
     def available(self) -> frozenset[str]:
         return frozenset(

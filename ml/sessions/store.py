@@ -22,9 +22,11 @@ CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     created_at TEXT NOT NULL,
     stroke_type TEXT NOT NULL,
-    result_json TEXT NOT NULL
+    result_json TEXT NOT NULL,
+    reference_label TEXT
 )
 """
+COLUMNS = "id, created_at, stroke_type, result_json, reference_label"
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,9 @@ class StoredSession:
     created_at: str  # ISO 8601, UTC
     stroke_type: str
     result: dict[str, Any]
+    # Set when the user marked this session as a reference (e.g. a coach's or
+    # a professional's strokes) to compare other sessions against.
+    reference_label: str | None = None
 
 
 class SessionStore:
@@ -44,6 +49,10 @@ class SessionStore:
         self._lock = threading.Lock()
         with self._lock, self._connection:
             self._connection.execute(SCHEMA)
+            # Databases created before references existed lack the column.
+            columns = {row[1] for row in self._connection.execute("PRAGMA table_info(sessions)")}
+            if "reference_label" not in columns:
+                self._connection.execute("ALTER TABLE sessions ADD COLUMN reference_label TEXT")
 
     def add(self, stroke_type: str, result: dict[str, Any]) -> StoredSession:
         session = StoredSession(
@@ -62,7 +71,7 @@ class SessionStore:
     def get(self, session_id: str) -> StoredSession | None:
         with self._lock:
             row = self._connection.execute(
-                "SELECT id, created_at, stroke_type, result_json FROM sessions WHERE id = ?",
+                f"SELECT {COLUMNS} FROM sessions WHERE id = ?",
                 (session_id,),
             ).fetchone()
         return None if row is None else _to_session(row)
@@ -71,10 +80,16 @@ class SessionStore:
         """Newest first."""
         with self._lock:
             rows = self._connection.execute(
-                "SELECT id, created_at, stroke_type, result_json FROM sessions "
-                "ORDER BY created_at DESC, rowid DESC"
+                f"SELECT {COLUMNS} FROM sessions ORDER BY created_at DESC, rowid DESC"
             ).fetchall()
         return [_to_session(row) for row in rows]
+
+    def set_reference_label(self, session_id: str, label: str | None) -> StoredSession | None:
+        """Marks (label) or unmarks (None) a session as a reference."""
+        with self._lock, self._connection:
+            cursor = self._connection.execute(
+                "UPDATE sessions SET reference_label = ? WHERE id = ?", (label, session_id))
+        return self.get(session_id) if cursor.rowcount else None
 
     def delete(self, session_id: str) -> bool:
         with self._lock, self._connection:
@@ -85,5 +100,6 @@ class SessionStore:
         self._connection.close()
 
 
-def _to_session(row: tuple[str, str, str, str]) -> StoredSession:
-    return StoredSession(id=row[0], created_at=row[1], stroke_type=row[2], result=json.loads(row[3]))
+def _to_session(row: tuple[str, str, str, str, str | None]) -> StoredSession:
+    return StoredSession(id=row[0], created_at=row[1], stroke_type=row[2],
+                         result=json.loads(row[3]), reference_label=row[4])

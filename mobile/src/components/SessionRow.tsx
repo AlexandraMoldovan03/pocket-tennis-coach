@@ -43,6 +43,14 @@ export const SessionRow = memo(function SessionRow({ session, onPress, selected 
           {strokeLabel(session.strokeType)} · {formatSessionDate(session.createdAt)}
         </Text>
         <Text style={styles.details}>{details.join('  ·  ')}</Text>
+        {session.referenceLabel !== null && (
+          <View style={styles.badge}>
+            <Feather name="award" size={12} color={colors.info} />
+            <Text style={styles.badgeText} numberOfLines={1}>
+              Reference · {session.referenceLabel}
+            </Text>
+          </View>
+        )}
       </View>
       {!isSelecting && <Feather name="chevron-right" size={20} color={colors.textTertiary} />}
     </Pressable>
@@ -90,5 +98,19 @@ const styles = StyleSheet.create({
   details: {
     ...typography.caption,
     color: colors.textSecondary,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    backgroundColor: colors.infoSoft,
+    borderRadius: radius.pill,
+  },
+  badgeText: {
+    ...typography.caption,
+    color: colors.info,
   },
 });

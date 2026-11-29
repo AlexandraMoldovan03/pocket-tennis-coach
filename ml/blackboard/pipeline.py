@@ -1,9 +1,10 @@
-"""Default wiring of the knowledge sources and the two entry points."""
+"""Default wiring of the knowledge sources and the entry points."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from stroke_analysis.curves import StrokeCurve
 from stroke_analysis.landmarks import LandmarkSeries
 
 from .blackboard import AnalysisConfig, Blackboard, VideoMetadata
@@ -13,22 +14,29 @@ from .sources import (
     CameraViewEstimator,
     FeedbackGenerator,
     PoseEstimator,
+    ReferenceComparator,
     StrokeDetector,
+    StrokeKinematics,
 )
 
-GOAL = frozenset({"video_metadata", "pose_frames", "strokes", "camera_view", "metrics", "feedback"})
+GOAL = frozenset({
+    "video_metadata", "pose_frames", "strokes", "camera_view", "stroke_curves", "metrics", "feedback",
+})
+REFERENCE_GOAL = frozenset({"reference_comparison"})
 
 
-def build_controller() -> Controller:
+def build_controller(goal: frozenset[str] = GOAL) -> Controller:
     return Controller(
         [
             PoseEstimator(),
             StrokeDetector(),
             CameraViewEstimator(),
+            StrokeKinematics(),
             BiomechanicsAnalyzer(),
             FeedbackGenerator(),
+            ReferenceComparator(),
         ],
-        goal=GOAL,
+        goal=goal,
     )
 
 
@@ -48,3 +56,14 @@ def analyze_pose_frames(
     such client exists yet, so today it is exercised with landmark CSVs.
     """
     return build_controller().run(Blackboard.from_landmarks(pose_frames, config, video_metadata))
+
+
+def compare_with_reference(
+    stroke_curves: list[StrokeCurve],
+    reference_curves: list[StrokeCurve],
+    config: AnalysisConfig | None = None,
+) -> Blackboard:
+    """Reference mode: the same controller and sources, with a different goal.
+    Only ReferenceComparator has its inputs, so it is the only one that runs."""
+    board = Blackboard.from_curves(stroke_curves, reference_curves, config or AnalysisConfig())
+    return build_controller(REFERENCE_GOAL).run(board)

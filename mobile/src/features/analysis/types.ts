@@ -60,4 +60,6 @@ export type AnalysisResult = {
   createdAt: string | null;
   // Null for results saved before camera-view estimation existed.
   cameraView: CameraView | null;
+  // Set when this saved session is marked as a reference.
+  referenceLabel: string | null;
 };

@@ -56,6 +56,7 @@ export type ApiResponse = {
   session_id?: string | null;
   created_at?: string | null;
   camera_view?: unknown;
+  reference_label?: string | null;
 };
 
 const FEEDBACK_BASES: readonly FeedbackBasis[] = ['within_session', 'heuristic_threshold', 'measurement_quality'];
@@ -142,6 +143,7 @@ export function toResult(response: ApiResponse): AnalysisResult {
     sessionId: typeof response.session_id === 'string' ? response.session_id : null,
     createdAt: typeof response.created_at === 'string' ? response.created_at : null,
     cameraView: toCameraView(response.camera_view),
+    referenceLabel: typeof response.reference_label === 'string' ? response.reference_label : null,
   };
 }
 

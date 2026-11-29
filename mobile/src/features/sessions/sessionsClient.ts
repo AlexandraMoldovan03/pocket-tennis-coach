@@ -2,7 +2,12 @@ import { getApiUrl, toResult, type ApiResponse } from '../analysis/analysisClien
 import { isCameraViewKind } from '../analysis/cameraViewPresentation';
 import type { AnalysisResult } from '../analysis/types';
 import type { StrokeType } from '../video/types';
-import type { MetricStats, SessionComparison, SessionSummary } from './types';
+import type {
+  MetricStats,
+  ReferenceComparison,
+  SessionComparison,
+  SessionSummary,
+} from './types';
 
 export type RequestResult<T> = { status: 'success'; data: T } | { status: 'error'; message: string };
 
@@ -16,6 +21,8 @@ type ApiSessionSummary = {
   duration_ms: number;
   median_peak_wrist_speed_mps: number | null;
   camera_view?: string | null;
+  reference_label?: string | null;
+  has_curves?: boolean;
 };
 
 type ApiComparison = {
@@ -44,6 +51,81 @@ function toSummary(raw: ApiSessionSummary): SessionSummary {
     durationMs: raw.duration_ms,
     medianPeakWristSpeedMps: raw.median_peak_wrist_speed_mps,
     cameraView: isCameraViewKind(raw.camera_view) ? raw.camera_view : null,
+    referenceLabel: typeof raw.reference_label === 'string' ? raw.reference_label : null,
+    hasCurves: raw.has_curves === true,
+  };
+}
+
+type ApiReferenceComparison = {
+  session: ApiSessionSummary;
+  reference: ApiSessionSummary;
+  reference_stroke: number;
+  closest_stroke: number;
+  deviation_deg_median: number | null;
+  strokes: { number: number; deviation_deg: number; forward_swing_ms: number; follow_through_ms: number }[];
+  channels: {
+    channel: string;
+    label: string;
+    unit: string;
+    moment: string;
+    user_value: number | null;
+    reference_value: number | null;
+    difference: number | null;
+    mean_abs_difference: number | null;
+  }[];
+  differences: { channel: string; difference: number; message: string }[];
+  timing: {
+    user_forward_swing_ms: number | null;
+    reference_forward_swing_ms: number;
+    user_follow_through_ms: number | null;
+    reference_follow_through_ms: number;
+  };
+  aligned_curve: {
+    user_stroke: number;
+    t_ms: number[];
+    impact_index: number;
+    channels: Record<string, { reference: number[]; user: number[] }>;
+  };
+  warnings: { id: string; message: string }[];
+};
+
+function toReferenceComparison(raw: ApiReferenceComparison): ReferenceComparison {
+  return {
+    session: toSummary(raw.session),
+    reference: toSummary(raw.reference),
+    referenceStroke: raw.reference_stroke,
+    closestStroke: raw.closest_stroke,
+    deviationDegMedian: raw.deviation_deg_median,
+    strokes: raw.strokes.map((stroke) => ({
+      number: stroke.number,
+      deviationDeg: stroke.deviation_deg,
+      forwardSwingMs: stroke.forward_swing_ms,
+      followThroughMs: stroke.follow_through_ms,
+    })),
+    channels: raw.channels.map((channel) => ({
+      channel: channel.channel,
+      label: channel.label,
+      unit: channel.unit,
+      moment: channel.moment,
+      userValue: channel.user_value,
+      referenceValue: channel.reference_value,
+      difference: channel.difference,
+      meanAbsDifference: channel.mean_abs_difference,
+    })),
+    differences: raw.differences,
+    timing: {
+      userForwardSwingMs: raw.timing.user_forward_swing_ms,
+      referenceForwardSwingMs: raw.timing.reference_forward_swing_ms,
+      userFollowThroughMs: raw.timing.user_follow_through_ms,
+      referenceFollowThroughMs: raw.timing.reference_follow_through_ms,
+    },
+    alignedCurve: {
+      userStroke: raw.aligned_curve.user_stroke,
+      tMs: raw.aligned_curve.t_ms,
+      impactIndex: raw.aligned_curve.impact_index,
+      channels: raw.aligned_curve.channels,
+    },
+    warnings: raw.warnings,
   };
 }
 
@@ -106,4 +188,28 @@ export function getSession(id: string): Promise<RequestResult<AnalysisResult>> {
 export function compareSessions(a: string, b: string): Promise<RequestResult<SessionComparison>> {
   const query = `a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`;
   return request(`/comparisons?${query}`, {}, (body) => toComparison(body as ApiComparison));
+}
+
+export function markReference(id: string, label: string): Promise<RequestResult<SessionSummary>> {
+  return request(
+    `/sessions/${encodeURIComponent(id)}/reference`,
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) },
+    (body) => toSummary(body as ApiSessionSummary),
+  );
+}
+
+export function unmarkReference(id: string): Promise<RequestResult<SessionSummary>> {
+  return request(`/sessions/${encodeURIComponent(id)}/reference`, { method: 'DELETE' }, (body) =>
+    toSummary(body as ApiSessionSummary),
+  );
+}
+
+export function compareWithReference(
+  sessionId: string,
+  referenceId: string,
+): Promise<RequestResult<ReferenceComparison>> {
+  const query = `session=${encodeURIComponent(sessionId)}&reference=${encodeURIComponent(referenceId)}`;
+  return request(`/reference-comparisons?${query}`, {}, (body) =>
+    toReferenceComparison(body as ApiReferenceComparison),
+  );
 }

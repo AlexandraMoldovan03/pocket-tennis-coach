@@ -11,12 +11,14 @@ import { getSession } from './src/features/sessions/sessionsClient';
 import { CompareScreen } from './src/screens/CompareScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { ReferenceCompareScreen } from './src/screens/ReferenceCompareScreen';
+import { ReferencePickerScreen } from './src/screens/ReferencePickerScreen';
 import { ResultsScreen } from './src/screens/ResultsScreen';
 import { VideoSetupScreen } from './src/screens/VideoSetupScreen';
 import { colors } from './src/theme/colors';
 
 // A typed screen state replaces a navigation library while the app has few screens.
-type Screen = 'home' | 'videoSetup' | 'results' | 'history' | 'compare';
+type Screen = 'home' | 'videoSetup' | 'results' | 'history' | 'compare' | 'referencePicker' | 'referenceCompare';
 // Where Back on the results screen returns to.
 type ResultsOrigin = 'videoSetup' | 'history';
 
@@ -31,6 +33,7 @@ export default function App() {
   const [resultsOrigin, setResultsOrigin] = useState<ResultsOrigin>('videoSetup');
   const [compareIds, setCompareIds] = useState<[string, string] | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [referenceId, setReferenceId] = useState<string | null>(null);
   // Guards against a second tap opening the library twice before state updates.
   const isPickingRef = useRef(false);
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -122,6 +125,31 @@ export default function App() {
           result={analysis}
           onBack={() => setScreen(resultsOrigin === 'history' ? 'history' : 'videoSetup')}
           onNewVideo={selectVideo}
+          onCompareWithReference={() => setScreen('referencePicker')}
+          onReferenceLabelChange={(label) =>
+            setAnalysis((current) => (current ? { ...current, referenceLabel: label } : current))
+          }
+        />
+      );
+    }
+    if (screen === 'referencePicker' && analysis?.sessionId) {
+      return (
+        <ReferencePickerScreen
+          sessionId={analysis.sessionId}
+          onBack={() => setScreen('results')}
+          onSelect={(id) => {
+            setReferenceId(id);
+            setScreen('referenceCompare');
+          }}
+        />
+      );
+    }
+    if (screen === 'referenceCompare' && analysis?.sessionId && referenceId) {
+      return (
+        <ReferenceCompareScreen
+          sessionId={analysis.sessionId}
+          referenceId={referenceId}
+          onBack={() => setScreen('referencePicker')}
         />
       );
     }
