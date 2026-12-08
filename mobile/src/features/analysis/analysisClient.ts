@@ -10,6 +10,7 @@ import type {
   KeyMoment,
   KeyMomentKind,
   StrokeKeyFrames,
+  StrokeRacket,
   SwingResult,
 } from './types';
 
@@ -61,6 +62,7 @@ export type ApiResponse = {
   camera_view?: unknown;
   reference_label?: string | null;
   key_frames?: unknown;
+  racket?: unknown;
 };
 
 const FEEDBACK_BASES: readonly FeedbackBasis[] = ['within_session', 'heuristic_threshold', 'measurement_quality'];
@@ -153,6 +155,30 @@ function toKeyFrames(raw: unknown): StrokeKeyFrames[] {
   });
 }
 
+// Optional like feedback: malformed entries are dropped.
+function toRacket(raw: unknown): StrokeRacket[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.flatMap((entry): StrokeRacket[] => {
+    if (!entry || typeof entry !== 'object') {
+      return [];
+    }
+    const item = entry as Record<string, unknown>;
+    if (typeof item.number !== 'number') {
+      return [];
+    }
+    return [{
+      number: item.number,
+      framesChecked: numberOrNull(item.frames_checked) ?? 0,
+      framesFound: numberOrNull(item.frames_found) ?? 0,
+      tipDropFraction: numberOrNull(item.tip_drop_bh),
+      lowestTipOffsetMs: numberOrNull(item.lowest_tip_offset_ms),
+      riseFraction: numberOrNull(item.rise_bh),
+    }];
+  });
+}
+
 function toSwing(swing: ApiSwing): SwingResult {
   return {
     number: swing.number,
@@ -186,6 +212,7 @@ export function toResult(response: ApiResponse): AnalysisResult {
     cameraView: toCameraView(response.camera_view),
     referenceLabel: typeof response.reference_label === 'string' ? response.reference_label : null,
     keyFrames: toKeyFrames(response.key_frames),
+    racket: toRacket(response.racket),
   };
 }
 

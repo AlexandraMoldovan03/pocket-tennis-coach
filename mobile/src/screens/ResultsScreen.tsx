@@ -106,13 +106,20 @@ export function ResultsScreen({
             </Text>
           </View>
         ) : (
-          swings.map((swing) => <SwingCard key={swing.number} swing={swing} />)
+          swings.map((swing) => (
+            <SwingCard
+              key={swing.number}
+              swing={swing}
+              racket={result.racket.find((item) => item.number === swing.number) ?? null}
+            />
+          ))
         )}
       </View>
 
       <Text style={styles.disclaimer}>
         Measurements are estimated by MediaPipe from a single 2D video. Impact is approximated as
-        the moment of peak wrist speed; the ball is not tracked. Heuristic recommendations use
+        the moment of peak wrist speed; the ball is not tracked. Racket values come from a box detector, in
+        % of body height in the image, so they depend on the camera angle (most reliable from the side). Heuristic recommendations use
         thresholds that have not yet been validated by a coach.
       </Text>
 

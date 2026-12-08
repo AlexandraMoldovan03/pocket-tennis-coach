@@ -59,6 +59,20 @@ export type StrokeKeyFrames = {
   moments: KeyMoment[];
 };
 
+// Racket position around the estimated contact, from an object detector on the
+// server. Fractions of body height in the image plane, so they depend on the
+// camera angle. Null when too few frames had a detected racket.
+export type StrokeRacket = {
+  number: number;
+  framesChecked: number;
+  framesFound: number;
+  // Positive: at its lowest point before contact, the tip was below the wrist.
+  tipDropFraction: number | null;
+  lowestTipOffsetMs: number | null;
+  // Positive: the tip ended higher after contact than at its lowest point.
+  riseFraction: number | null;
+};
+
 export type AnalysisResult = {
   strokeType: StrokeType;
   video: {
@@ -82,4 +96,6 @@ export type AnalysisResult = {
   referenceLabel: string | null;
   // Empty for results saved before key-frame images existed.
   keyFrames: StrokeKeyFrames[];
+  // Empty when the server has no racket model, or for older results.
+  racket: StrokeRacket[];
 };

@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { SwingResult } from '../features/analysis/types';
+import { formatBodyFraction } from '../features/analysis/racketFormat';
+import type { StrokeRacket, SwingResult } from '../features/analysis/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
@@ -8,6 +9,8 @@ import { StatTile } from './StatTile';
 
 type SwingCardProps = {
   swing: SwingResult;
+  // Absent when the server did not track the racket.
+  racket?: StrokeRacket | null;
 };
 
 function formatTimestamp(ms: number): string {
@@ -21,7 +24,7 @@ function formatDegrees(value: number | null): string | null {
   return value === null ? null : Math.round(value).toString();
 }
 
-export function SwingCard({ swing }: SwingCardProps) {
+export function SwingCard({ swing, racket }: SwingCardProps) {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -40,6 +43,12 @@ export function SwingCard({ swing }: SwingCardProps) {
         />
         <StatTile label="Peak wrist speed" value={swing.peakWristSpeedMpsEst.toFixed(1)} unit="m/s" />
       </View>
+      {racket ? (
+        <View style={styles.row}>
+          <StatTile label="Racket tip below wrist" value={formatBodyFraction(racket.tipDropFraction)} unit="% ht" />
+          <StatTile label="Racket rise low → high" value={formatBodyFraction(racket.riseFraction)} unit="% ht" />
+        </View>
+      ) : null}
     </View>
   );
 }

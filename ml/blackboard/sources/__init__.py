@@ -4,6 +4,7 @@ from .feedback import FeedbackGenerator, FeedbackThresholds
 from .key_frames import KeyFrameExtractor
 from .kinematics import StrokeKinematics
 from .pose_estimator import PoseEstimator
+from .racket import RacketTracker
 from .reference import ReferenceComparator
 from .stroke_detector import StrokeDetector
 
@@ -14,6 +15,7 @@ __all__ = [
     "FeedbackThresholds",
     "KeyFrameExtractor",
     "PoseEstimator",
+    "RacketTracker",
     "ReferenceComparator",
     "StrokeDetector",
     "StrokeKinematics",

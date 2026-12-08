@@ -1,4 +1,4 @@
-import type { CameraViewKind, StrokeKeyFrames, SwingResult } from '../analysis/types';
+import type { CameraViewKind, StrokeKeyFrames, StrokeRacket, SwingResult } from '../analysis/types';
 import type { StrokeType } from '../video/types';
 
 // Saved analyses on the local analysis server, and comparisons between them.
@@ -26,6 +26,7 @@ export type StrokeSelection = {
   sessionLabel: string;
   isReference: boolean;
   swing: SwingResult | null;
+  racket: StrokeRacket | null;
   keyFrames: StrokeKeyFrames;
 };
 

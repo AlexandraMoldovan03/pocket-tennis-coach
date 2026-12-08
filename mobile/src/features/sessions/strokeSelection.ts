@@ -19,6 +19,7 @@ export function toSelection(session: AnalysisResult, keyFrames: StrokeKeyFrames)
     sessionLabel: session.referenceLabel ?? (session.createdAt ? formatSessionDate(session.createdAt) : 'Session'),
     isReference: session.referenceLabel !== null,
     swing: session.swings.find((swing) => swing.number === keyFrames.number) ?? null,
+    racket: session.racket.find((item) => item.number === keyFrames.number) ?? null,
     keyFrames,
   };
 }

@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
 import { KeyFrameImage } from '../components/KeyFrameImage';
-import type { KeyMoment, KeyMomentKind, SwingResult } from '../features/analysis/types';
+import { formatBodyFraction } from '../features/analysis/racketFormat';
+import type { KeyMoment, KeyMomentKind } from '../features/analysis/types';
 import { selectionColor } from '../features/sessions/selectionColors';
 import { SELECTION_LETTERS, formatOffset } from '../features/sessions/strokeSelection';
 import type { StrokeSelection } from '../features/sessions/types';
@@ -26,14 +27,16 @@ const MOMENT_LABELS: Record<KeyMomentKind, string> = {
 };
 const CELL_WIDTH = 128;
 
-type Metric = { label: string; unit: string; value: (swing: SwingResult) => number | null };
+type Metric = { label: string; unit: string; value: (stroke: StrokeSelection) => number | null };
 
 const METRICS: Metric[] = [
-  { label: 'Peak wrist speed', unit: 'm/s', value: (s) => s.peakWristSpeedMpsEst },
-  { label: 'Elbow at contact', unit: '°', value: (s) => s.elbowAngleAtImpactDeg },
-  { label: 'Lowest knee angle', unit: '°', value: (s) => s.minRightKneeAngleDeg },
-  { label: 'Max shoulder–hip separation', unit: '°', value: (s) => s.maxShoulderHipSeparationDeg },
-  { label: 'Forward swing', unit: 'ms', value: (s) => s.forwardSwingMs },
+  { label: 'Peak wrist speed', unit: 'm/s', value: (s) => s.swing?.peakWristSpeedMpsEst ?? null },
+  { label: 'Elbow at contact', unit: '°', value: (s) => s.swing?.elbowAngleAtImpactDeg ?? null },
+  { label: 'Lowest knee angle', unit: '°', value: (s) => s.swing?.minRightKneeAngleDeg ?? null },
+  { label: 'Max shoulder–hip separation', unit: '°', value: (s) => s.swing?.maxShoulderHipSeparationDeg ?? null },
+  { label: 'Forward swing', unit: 'ms', value: (s) => s.swing?.forwardSwingMs ?? null },
+  { label: 'Racket tip below wrist', unit: '% ht', value: (s) => s.racket?.tipDropFraction ?? null },
+  { label: 'Racket rise low → high', unit: '% ht', value: (s) => s.racket?.riseFraction ?? null },
 ];
 
 function momentOf(stroke: StrokeSelection, kind: KeyMomentKind): KeyMoment | undefined {
@@ -43,6 +46,9 @@ function momentOf(stroke: StrokeSelection, kind: KeyMomentKind): KeyMoment | und
 function formatMetric(value: number | null, unit: string): string {
   if (value === null) {
     return '–';
+  }
+  if (unit === '% ht') {
+    return `${formatBodyFraction(value)}% ht`;
   }
   if (unit === 'ms') {
     return `${Math.round(value)} ms`;
@@ -191,7 +197,7 @@ export function StrokeStackScreen({ selection, onBack }: StrokeStackScreenProps)
               <Text style={styles.tableLabel}>{metric.label}</Text>
               {selection.map((stroke) => (
                 <Text key={`${stroke.sessionId}-${stroke.keyFrames.number}`} style={styles.tableValue}>
-                  {formatMetric(stroke.swing ? metric.value(stroke.swing) : null, metric.unit)}
+                  {formatMetric(metric.value(stroke), metric.unit)}
                 </Text>
               ))}
             </View>
@@ -202,7 +208,8 @@ export function StrokeStackScreen({ selection, onBack }: StrokeStackScreenProps)
       <Text style={styles.disclaimer}>
         Moments are found automatically from the detected pose. Contact is estimated as the moment of peak wrist
         speed (the ball is not tracked); “Before contact” is 100 ms earlier. At 30 fps the racket is often blurred
-        near contact. Images are crops scaled to body height; different camera angles still change how a pose
+        near contact. Racket values are % of body height in the image (box detector), so they depend on the camera
+        angle. Images are crops scaled to body height; different camera angles still change how a pose
         looks. They are stored only on the computer running the analysis server.
       </Text>
     </ScrollView>

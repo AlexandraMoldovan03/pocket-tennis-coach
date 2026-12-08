@@ -11,6 +11,7 @@ from stroke_analysis.curves import StrokeCurve
 from stroke_analysis.key_frames import StrokeKeyFrames
 from stroke_analysis.landmarks import LandmarkSeries
 from stroke_analysis.metrics import SwingMetrics
+from stroke_analysis.racket import StrokeRacket
 from stroke_analysis.swings import RIGHT_WRIST, Swing
 
 PoseOrigin = Literal["server_video", "precomputed"]
@@ -21,6 +22,7 @@ class AnalysisConfig:
     """Settings that do not change while an analysis runs."""
 
     model_path: Path | None = None  # required only when pose must be estimated
+    racket_model_path: Path | None = None  # optional; without it the racket is not tracked
     stroke_type: str = "forehand"
     racket_wrist: int = RIGHT_WRIST
     min_pose_confidence: float = 0.5
@@ -86,6 +88,7 @@ class Blackboard:
     camera_view: CameraView | None = None
     stroke_curves: list[StrokeCurve] | None = None
     key_frames: list[StrokeKeyFrames] | None = None
+    racket: list[StrokeRacket] | None = None
     metrics: list[SwingMetrics] | None = None
     feedback: list[FeedbackItem] | None = None
     reference_comparison: dict[str, Any] | None = None

@@ -37,6 +37,8 @@ logger = logging.getLogger(__name__)
 
 ML_DIR = Path(__file__).resolve().parent.parent
 MODEL_PATH = ML_DIR / "models" / "pose_landmarker_full.task"
+# Optional: EfficientDet-Lite2 (COCO); without it the racket is not tracked.
+RACKET_MODEL_PATH = ML_DIR / "models" / "efficientdet_lite2.tflite"
 DATA_DIR = Path(os.environ.get("PTC_DATA_DIR", ML_DIR / "data"))
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024  # 1 GB
 CHUNK_BYTES = 1024 * 1024
@@ -109,6 +111,18 @@ class StrokeKeyFramesResult(BaseModel):
     moments: list[KeyMomentResult]
 
 
+class StrokeRacketResult(BaseModel):
+    """Racket box measurements around the estimated contact (image plane,
+    body heights). None when too few frames had a detected racket."""
+
+    number: int
+    frames_checked: int
+    frames_found: int
+    tip_drop_bh: float | None  # positive = tip below the wrist at its lowest point
+    lowest_tip_offset_ms: float | None
+    rise_bh: float | None  # positive = tip higher after contact than at its lowest
+
+
 class AnalysisResponse(BaseModel):
     stroke_type: StrokeType
     video: VideoInfo
@@ -125,6 +139,8 @@ class AnalysisResponse(BaseModel):
     reference_label: str | None = None
     # Added with key-frame images; empty for sessions analysed before them.
     key_frames: list[StrokeKeyFramesResult] = []
+    # Added with racket tracking; empty when the model is missing or for older sessions.
+    racket: list[StrokeRacketResult] = []
 
 
 class SessionSummary(BaseModel):
@@ -251,7 +267,8 @@ def get_frame_store() -> FrameStore:
 
 @app.get("/health")
 def health() -> dict[str, bool]:
-    return {"ok": True, "model_available": MODEL_PATH.is_file()}
+    return {"ok": True, "model_available": MODEL_PATH.is_file(),
+            "racket_model_available": RACKET_MODEL_PATH.is_file()}
 
 
 def _save_upload(upload: UploadFile, destination: Path) -> None:
@@ -285,7 +302,8 @@ def create_analysis(
         input_path = work_dir / f"input{suffix}"
         _save_upload(video, input_path)
 
-        config = AnalysisConfig(model_path=MODEL_PATH, stroke_type=stroke_type)
+        config = AnalysisConfig(model_path=MODEL_PATH, stroke_type=stroke_type,
+                                racket_model_path=RACKET_MODEL_PATH)
         try:
             board = analyze_video(input_path, config)
         except ControllerError as error:
@@ -333,6 +351,7 @@ def create_analysis(
         feedback=[FeedbackResult(**asdict(item)) for item in board.feedback],
         camera_view=_camera_view_result(board.camera_view),
         key_frames=[StrokeKeyFramesResult(**item.to_dict()) for item in board.key_frames or []],
+        racket=[StrokeRacketResult(**item.to_dict()) for item in board.racket or []],
     )
     stored = response.model_dump(exclude={"session_id", "created_at", "reference_label"})
     # Curves are kept for reference comparisons but not sent to the app.
