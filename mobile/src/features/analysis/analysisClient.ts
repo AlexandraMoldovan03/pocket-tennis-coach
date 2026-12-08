@@ -10,6 +10,8 @@ import type {
   KeyMoment,
   KeyMomentKind,
   StrokeKeyFrames,
+  StrokeCheck,
+  StrokeCheckStatus,
   StrokeRacket,
   SwingResult,
 } from './types';
@@ -63,6 +65,7 @@ export type ApiResponse = {
   reference_label?: string | null;
   key_frames?: unknown;
   racket?: unknown;
+  stroke_checks?: unknown;
 };
 
 const FEEDBACK_BASES: readonly FeedbackBasis[] = ['within_session', 'heuristic_threshold', 'measurement_quality'];
@@ -179,6 +182,31 @@ function toRacket(raw: unknown): StrokeRacket[] {
   });
 }
 
+const CHECK_STATUSES: readonly StrokeCheckStatus[] = ['confirmed', 'wrist_hidden', 'not_confirmed', 'unknown'];
+
+// Optional like feedback: malformed entries are dropped.
+function toStrokeChecks(raw: unknown): StrokeCheck[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.flatMap((entry): StrokeCheck[] => {
+    if (!entry || typeof entry !== 'object') {
+      return [];
+    }
+    const item = entry as Record<string, unknown>;
+    const status = CHECK_STATUSES.find((value) => value === item.status);
+    if (typeof item.number !== 'number' || !status) {
+      return [];
+    }
+    return [{
+      number: item.number,
+      status,
+      riseFraction: numberOrNull(item.rise_bh),
+      longestHiddenMs: numberOrNull(item.longest_hidden_ms) ?? 0,
+    }];
+  });
+}
+
 function toSwing(swing: ApiSwing): SwingResult {
   return {
     number: swing.number,
@@ -213,6 +241,7 @@ export function toResult(response: ApiResponse): AnalysisResult {
     referenceLabel: typeof response.reference_label === 'string' ? response.reference_label : null,
     keyFrames: toKeyFrames(response.key_frames),
     racket: toRacket(response.racket),
+    strokeChecks: toStrokeChecks(response.stroke_checks),
   };
 }
 

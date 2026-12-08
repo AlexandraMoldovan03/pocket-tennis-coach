@@ -16,6 +16,7 @@ import numpy as np
 
 from stroke_analysis.camera_view import CameraView
 from stroke_analysis.metrics import SwingMetrics
+from stroke_analysis.stroke_check import MIN_HIDDEN_RUN_MS
 from stroke_analysis.swings import RIGHT_WRIST
 
 from ..blackboard import Blackboard, FeedbackItem
@@ -60,9 +61,14 @@ def _summary(pairs: list[tuple[int, float]]) -> dict[str, Any]:
     }
 
 
+def _strokes_label(numbers: list[int]) -> str:
+    joined = ", ".join(f"#{n}" for n in numbers)
+    return f"Stroke {joined}" if len(numbers) == 1 else f"Strokes {joined}"
+
+
 class FeedbackGenerator(KnowledgeSource):
     name = "FeedbackGenerator"
-    requires = frozenset({"metrics", "video_metadata", "pose_frames", "camera_view"})
+    requires = frozenset({"metrics", "video_metadata", "pose_frames", "camera_view", "stroke_checks"})
     produces = frozenset({"feedback"})
 
     def __init__(self, thresholds: FeedbackThresholds | None = None) -> None:
@@ -252,6 +258,8 @@ class FeedbackGenerator(KnowledgeSource):
                     basis="measurement_quality",
                 ))
 
+        items += self._stroke_checks(board)
+
         if metadata.width and metadata.height:
             short_side = min(metadata.width, metadata.height)
             if short_side < t.min_short_side_px:
@@ -268,6 +276,32 @@ class FeedbackGenerator(KnowledgeSource):
                     basis="measurement_quality",
                 ))
         return items
+
+    def _stroke_checks(self, board: Blackboard) -> list[FeedbackItem]:
+        checks = board.stroke_checks or []
+        # Only a hidden wrist is reported: a racket that did not visibly rise is
+        # not evidence against a stroke (see stroke_analysis.stroke_check).
+        hidden = [c for c in checks if c.status == "wrist_hidden"]
+        if not hidden:
+            return []
+        numbers = [c.number for c in hidden]
+        return [FeedbackItem(
+            id="wrist_hidden_before_contact",
+            category="data_quality",
+            title="Racket wrist hidden before contact",
+            message=(
+                f"{_strokes_label(numbers)}: the racket wrist was hidden just before the estimated "
+                f"contact, so the real swing may have been missed and the contact estimated too late. "
+                f"Treat {'its' if len(numbers) == 1 else 'their'} values with caution; filming from "
+                f"the side keeps the racket arm visible."
+            ),
+            evidence={
+                "strokes": numbers,
+                "longest_hidden_ms": {c.number: round(c.longest_hidden_ms, 1) for c in hidden},
+                "min_hidden_run_ms": MIN_HIDDEN_RUN_MS,
+            },
+            basis="heuristic_threshold",
+        )]
 
     # What each view means for the measurements. Rotation and knee bend are
     # measured from 3D landmarks; the part of a movement that happens towards

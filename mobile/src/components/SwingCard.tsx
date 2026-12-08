@@ -1,7 +1,9 @@
+import Feather from '@expo/vector-icons/Feather';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { formatBodyFraction } from '../features/analysis/racketFormat';
-import type { StrokeRacket, SwingResult } from '../features/analysis/types';
+import { STROKE_CHECK_PRESENTATION } from '../features/analysis/strokeCheckPresentation';
+import type { StrokeCheck, StrokeRacket, SwingResult } from '../features/analysis/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
@@ -11,6 +13,8 @@ type SwingCardProps = {
   swing: SwingResult;
   // Absent when the server did not track the racket.
   racket?: StrokeRacket | null;
+  // Absent for results saved before stroke checks existed.
+  check?: StrokeCheck | null;
 };
 
 function formatTimestamp(ms: number): string {
@@ -24,13 +28,23 @@ function formatDegrees(value: number | null): string | null {
   return value === null ? null : Math.round(value).toString();
 }
 
-export function SwingCard({ swing, racket }: SwingCardProps) {
+export function SwingCard({ swing, racket, check }: SwingCardProps) {
+  const badge =
+    check && (check.status === 'confirmed' || check.status === 'wrist_hidden')
+      ? STROKE_CHECK_PRESENTATION[check.status]
+      : null;
   return (
     <View style={styles.card}>
       <View style={styles.header}>
         <Text style={styles.title}>Swing {swing.number}</Text>
         <Text style={styles.time}>Impact at {formatTimestamp(swing.impactMs)}</Text>
       </View>
+      {badge ? (
+        <View style={[styles.badge, { backgroundColor: badge.background }]}>
+          <Feather name={badge.icon} size={13} color={badge.color} />
+          <Text style={[styles.badgeText, { color: badge.color }]}>{badge.label}</Text>
+        </View>
+      ) : null}
       <View style={styles.row}>
         <StatTile label="Elbow at impact" value={formatDegrees(swing.elbowAngleAtImpactDeg)} unit="°" />
         <StatTile label="Min knee angle" value={formatDegrees(swing.minRightKneeAngleDeg)} unit="°" />
@@ -79,5 +93,17 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.pill,
+  },
+  badgeText: {
+    ...typography.caption,
   },
 });

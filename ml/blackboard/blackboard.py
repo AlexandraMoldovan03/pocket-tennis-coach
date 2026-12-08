@@ -12,6 +12,7 @@ from stroke_analysis.key_frames import StrokeKeyFrames
 from stroke_analysis.landmarks import LandmarkSeries
 from stroke_analysis.metrics import SwingMetrics
 from stroke_analysis.racket import StrokeRacket
+from stroke_analysis.stroke_check import StrokeCheck
 from stroke_analysis.swings import RIGHT_WRIST, Swing
 
 PoseOrigin = Literal["server_video", "precomputed"]
@@ -89,6 +90,7 @@ class Blackboard:
     stroke_curves: list[StrokeCurve] | None = None
     key_frames: list[StrokeKeyFrames] | None = None
     racket: list[StrokeRacket] | None = None
+    stroke_checks: list[StrokeCheck] | None = None
     metrics: list[SwingMetrics] | None = None
     feedback: list[FeedbackItem] | None = None
     reference_comparison: dict[str, Any] | None = None

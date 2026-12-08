@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BackButton } from '../components/BackButton';
 import { KeyFrameImage } from '../components/KeyFrameImage';
 import { formatBodyFraction } from '../features/analysis/racketFormat';
+import { STROKE_CHECK_SHORT } from '../features/analysis/strokeCheckPresentation';
 import type { KeyMoment, KeyMomentKind } from '../features/analysis/types';
 import { selectionColor } from '../features/sessions/selectionColors';
 import { SELECTION_LETTERS, formatOffset } from '../features/sessions/strokeSelection';
@@ -189,6 +190,14 @@ export function StrokeStackScreen({ selection, onBack }: StrokeStackScreenProps)
                 style={[styles.tableValue, styles.tableHead, { color: selectionColor(index) }]}
               >
                 {SELECTION_LETTERS[index]}
+              </Text>
+            ))}
+          </View>
+          <View style={styles.tableRow}>
+            <Text style={styles.tableLabel}>Stroke check</Text>
+            {selection.map((stroke) => (
+              <Text key={`${stroke.sessionId}-${stroke.keyFrames.number}`} style={styles.tableValue}>
+                {stroke.check ? STROKE_CHECK_SHORT[stroke.check.status] : '–'}
               </Text>
             ))}
           </View>

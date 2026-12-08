@@ -74,6 +74,17 @@ export type StrokeRacket = {
   riseFraction: number | null;
 };
 
+export type StrokeCheckStatus = 'confirmed' | 'wrist_hidden' | 'not_confirmed' | 'unknown';
+
+// Whether a detected stroke looks like a real, well-timed forehand: a
+// heuristic on the racket path and wrist visibility, not validated by a coach.
+export type StrokeCheck = {
+  number: number;
+  status: StrokeCheckStatus;
+  riseFraction: number | null;
+  longestHiddenMs: number;
+};
+
 export type AnalysisResult = {
   strokeType: StrokeType;
   video: {
@@ -99,4 +110,6 @@ export type AnalysisResult = {
   keyFrames: StrokeKeyFrames[];
   // Empty when the server has no racket model, or for older results.
   racket: StrokeRacket[];
+  // Empty for results saved before stroke checks existed.
+  strokeChecks: StrokeCheck[];
 };

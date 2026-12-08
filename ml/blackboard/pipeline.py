@@ -19,11 +19,12 @@ from .sources import (
     ReferenceComparator,
     StrokeDetector,
     StrokeKinematics,
+    StrokeVerifier,
 )
 
 GOAL = frozenset({
     "video_metadata", "pose_frames", "strokes", "camera_view", "stroke_curves", "key_frames", "racket",
-    "metrics", "feedback",
+    "stroke_checks", "metrics", "feedback",
 })
 REFERENCE_GOAL = frozenset({"reference_comparison"})
 
@@ -37,6 +38,7 @@ def build_controller(goal: frozenset[str] = GOAL) -> Controller:
             StrokeKinematics(),
             KeyFrameExtractor(),
             RacketTracker(),
+            StrokeVerifier(),
             BiomechanicsAnalyzer(),
             FeedbackGenerator(),
             ReferenceComparator(),

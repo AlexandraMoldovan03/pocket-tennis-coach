@@ -124,6 +124,16 @@ class StrokeRacketResult(BaseModel):
     rise_bh: float | None  # positive = tip higher after contact than at its lowest
 
 
+class StrokeCheckResult(BaseModel):
+    """Whether the stroke looks like a real, well-timed forehand (heuristic,
+    see stroke_analysis.stroke_check)."""
+
+    number: int
+    status: Literal["confirmed", "wrist_hidden", "not_confirmed", "unknown"]
+    rise_bh: float | None
+    longest_hidden_ms: float
+
+
 class AnalysisResponse(BaseModel):
     stroke_type: StrokeType
     video: VideoInfo
@@ -142,6 +152,8 @@ class AnalysisResponse(BaseModel):
     key_frames: list[StrokeKeyFramesResult] = []
     # Added with racket tracking; empty when the model is missing or for older sessions.
     racket: list[StrokeRacketResult] = []
+    # Added with stroke checks; empty for older sessions.
+    stroke_checks: list[StrokeCheckResult] = []
 
 
 class SessionSummary(BaseModel):
@@ -353,6 +365,7 @@ def create_analysis(
         camera_view=_camera_view_result(board.camera_view),
         key_frames=[StrokeKeyFramesResult(**item.to_dict()) for item in board.key_frames or []],
         racket=[StrokeRacketResult(**item.to_dict()) for item in board.racket or []],
+        stroke_checks=[StrokeCheckResult(**item.to_dict()) for item in board.stroke_checks or []],
     )
     stored = response.model_dump(exclude={"session_id", "created_at", "reference_label"})
     # Curves are kept for reference comparisons but not sent to the app.

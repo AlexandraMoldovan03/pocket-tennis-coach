@@ -111,6 +111,7 @@ export function ResultsScreen({
               key={swing.number}
               swing={swing}
               racket={result.racket.find((item) => item.number === swing.number) ?? null}
+              check={result.strokeChecks.find((item) => item.number === swing.number) ?? null}
             />
           ))
         )}
