@@ -6,8 +6,9 @@ import type { StrokeType } from '../video/types';
 export type SwingResult = {
   number: number;
   impactMs: number;
-  forwardSwingMs: number;
-  followThroughMs: number;
+  // Null when the stroke's start / end fell in frames without a visible pose.
+  forwardSwingMs: number | null;
+  followThroughMs: number | null;
   peakWristSpeedMpsEst: number;
   elbowAngleAtImpactDeg: number | null;
   minRightKneeAngleDeg: number | null;

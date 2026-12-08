@@ -21,8 +21,9 @@ class SwingMetrics:
     swing: Swing
     start_ms: float
     impact_ms: float
-    forward_swing_ms: float
-    follow_through_ms: float
+    # None when the stroke boundary fell in missing pose data (see Swing).
+    forward_swing_ms: float | None
+    follow_through_ms: float | None
     elbow_angle_at_impact_deg: float | None
     min_right_knee_angle_deg: float | None
     shoulder_hip_separation_at_impact_deg: float | None
@@ -71,8 +72,10 @@ def compute_metrics(series: LandmarkSeries, swing: Swing) -> SwingMetrics:
         swing=swing,
         start_ms=float(times[swing.start_frame]),
         impact_ms=float(times[swing.impact_frame]),
-        forward_swing_ms=float(times[swing.impact_frame] - times[swing.start_frame]),
-        follow_through_ms=float(times[swing.end_frame] - times[swing.impact_frame]),
+        forward_swing_ms=(float(times[swing.impact_frame] - times[swing.start_frame])
+                          if swing.start_observed else None),
+        follow_through_ms=(float(times[swing.end_frame] - times[swing.impact_frame])
+                           if swing.end_observed else None),
         elbow_angle_at_impact_deg=_joint_angle(
             impact[RIGHT_SHOULDER], impact[RIGHT_ELBOW], impact[RIGHT_WRIST]),
         min_right_knee_angle_deg=_min_or_none([

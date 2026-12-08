@@ -4,8 +4,15 @@ import unittest
 
 import numpy as np
 
-from stroke_analysis.landmarks import LandmarkSeries, _fill_short_gaps, clean, frame_windows
-from stroke_analysis.metrics import _joint_angle
+from stroke_analysis.landmarks import (
+    LandmarkSeries,
+    _fill_short_gaps,
+    _moving_median,
+    clean,
+    frame_windows,
+    spike_window,
+)
+from stroke_analysis.metrics import _joint_angle, compute_metrics
 from stroke_analysis.swings import RIGHT_WRIST, detect_swings, phase_at
 
 
@@ -72,6 +79,52 @@ class FrameRateTest(unittest.TestCase):
             self.assertEqual(len(swings), 3, f"{fps} fps")
         for slow, fast in zip(results[30.0], results[120.0]):
             self.assertAlmostEqual(fast.peak_speed_mps / slow.peak_speed_mps, 1.0, delta=0.25)
+
+    def test_spike_window_scales_with_fps(self) -> None:
+        self.assertEqual(spike_window(np.arange(100) * 1000.0 / 30), 3)
+        self.assertEqual(spike_window(np.arange(100) * 1000.0 / 120), 7)
+
+
+class StrokeBoundaryTest(unittest.TestCase):
+    def test_start_in_missing_pose_is_not_a_short_forward_swing(self) -> None:
+        fps = 120.0
+        t = np.arange(int(fps * 4)) / fps
+        series = _series_with_wrist_path(0.6 * np.tanh((t - 2.0) / 0.08), fps)
+        hidden = (t > 1.6) & (t < 1.97)  # racket arm hidden during the forward swing
+        series.visibility[hidden, RIGHT_WRIST] = 0.0
+        swings, _ = detect_swings(clean(series))
+        self.assertEqual(len(swings), 1)
+        self.assertFalse(swings[0].start_observed)
+        self.assertTrue(swings[0].end_observed)
+        metrics = compute_metrics(clean(series), swings[0])
+        self.assertIsNone(metrics.forward_swing_ms)
+        self.assertIsNotNone(metrics.follow_through_ms)
+
+    def test_fully_visible_stroke_has_both_durations(self) -> None:
+        swings, _ = detect_swings(clean(_noisy_strokes(120.0)))
+        self.assertTrue(all(s.start_observed and s.end_observed for s in swings))
+
+
+class SpikeFilterTest(unittest.TestCase):
+    def test_median_removes_isolated_jump_and_keeps_steady_motion(self) -> None:
+        values = np.linspace(0.0, 1.0, 21)
+        spiked = values.copy()
+        spiked[10:12] = [-0.8, -0.5]  # two frames where the model lost the limb
+        filtered = _moving_median(spiked, 7)
+        # The jump is gone; the ramp shifts by at most two samples near it.
+        np.testing.assert_allclose(filtered[3:-3], values[3:-3], atol=0.11)
+        self.assertTrue(np.isnan(_moving_median(np.array([1.0, np.nan, 3.0, 4.0]), 3)[1]))
+
+    def test_glitch_does_not_become_the_stroke_at_120_fps(self) -> None:
+        # One real stroke peaking at 1.5 s, plus a 2-frame landmark jump at 3.0 s.
+        fps = 120.0
+        t = np.arange(int(fps * 4.5)) / fps
+        x = 0.6 * np.tanh((t - 1.5) / 0.08)
+        glitch = int(3.0 * fps)
+        x[glitch:glitch + 2] -= 0.8
+        swings, _ = detect_swings(clean(_series_with_wrist_path(x, fps)))
+        self.assertEqual(len(swings), 1)
+        self.assertAlmostEqual(swings[0].impact_frame / fps, 1.5, delta=0.05)
 
 
 class HelpersTest(unittest.TestCase):

@@ -35,8 +35,8 @@ export function getApiUrl(): string | null {
 type ApiSwing = {
   number: number;
   impact_ms: number;
-  forward_swing_ms: number;
-  follow_through_ms: number;
+  forward_swing_ms: number | null;
+  follow_through_ms: number | null;
   peak_wrist_speed_mps_est: number;
   elbow_angle_at_impact_deg: number | null;
   min_right_knee_angle_deg: number | null;

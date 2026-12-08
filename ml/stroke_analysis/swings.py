@@ -29,6 +29,11 @@ class Swing:
     impact_frame: int
     end_frame: int
     peak_speed_mps: float
+    # False when the boundary search ran into missing pose data (or the edge
+    # of the video): the real start / end is not known, so durations measured
+    # from it would be too short.
+    start_observed: bool = True
+    end_observed: bool = True
 
 
 def wrist_speed(series: LandmarkSeries, wrist: int) -> np.ndarray:
@@ -66,13 +71,16 @@ def detect_swings(series: LandmarkSeries, wrist: int = RIGHT_WRIST) -> tuple[lis
     for number, peak in enumerate(peaks, start=1):
         boundary = speed[peak] * BOUNDARY_FRACTION
         start = peak
-        while start > max(0, peak - half_window) and speed[start - 1] > boundary:
+        first = max(0, peak - half_window)
+        while start > first and speed[start - 1] > boundary:
             start -= 1
+        start_observed = start > 0 and not (start > first and np.isnan(speed[start - 1]))
         end = peak
         last = min(series.frame_count - 1, peak + half_window)
         while end < last and not np.isnan(speed[end + 1]) and speed[end + 1] > boundary:
             end += 1
-        swings.append(Swing(number, start, peak, end, float(speed[peak])))
+        end_observed = end < series.frame_count - 2 and not (end < last and np.isnan(speed[end + 1]))
+        swings.append(Swing(number, start, peak, end, float(speed[peak]), start_observed, end_observed))
     return swings, threshold
 
 

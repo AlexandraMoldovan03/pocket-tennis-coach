@@ -70,8 +70,9 @@ class VideoInfo(BaseModel):
 class SwingResult(BaseModel):
     number: int
     impact_ms: float
-    forward_swing_ms: float
-    follow_through_ms: float
+    # None when the start / end of the stroke fell in missing pose data.
+    forward_swing_ms: float | None
+    follow_through_ms: float | None
     peak_wrist_speed_mps_est: float
     elbow_angle_at_impact_deg: float | None
     min_right_knee_angle_deg: float | None
@@ -337,8 +338,8 @@ def create_analysis(
             SwingResult(
                 number=m.swing.number,
                 impact_ms=round(m.impact_ms, 1),
-                forward_swing_ms=round(m.forward_swing_ms, 1),
-                follow_through_ms=round(m.follow_through_ms, 1),
+                forward_swing_ms=_round(m.forward_swing_ms),
+                follow_through_ms=_round(m.follow_through_ms),
                 peak_wrist_speed_mps_est=round(m.swing.peak_speed_mps, 2),
                 elbow_angle_at_impact_deg=_round(m.elbow_angle_at_impact_deg),
                 min_right_knee_angle_deg=_round(m.min_right_knee_angle_deg),
