@@ -1,6 +1,7 @@
 from .biomechanics import BiomechanicsAnalyzer
 from .camera_view import CameraViewEstimator
 from .feedback import FeedbackGenerator, FeedbackThresholds
+from .key_frames import KeyFrameExtractor
 from .kinematics import StrokeKinematics
 from .pose_estimator import PoseEstimator
 from .reference import ReferenceComparator
@@ -11,6 +12,7 @@ __all__ = [
     "CameraViewEstimator",
     "FeedbackGenerator",
     "FeedbackThresholds",
+    "KeyFrameExtractor",
     "PoseEstimator",
     "ReferenceComparator",
     "StrokeDetector",

@@ -8,17 +8,29 @@ import type { AnalysisResult } from './src/features/analysis/types';
 import type { LocalVideo, StrokeType } from './src/features/video/types';
 import { pickVideo } from './src/features/video/videoPicker';
 import { getSession } from './src/features/sessions/sessionsClient';
+import type { StrokeSelection } from './src/features/sessions/types';
 import { CompareScreen } from './src/screens/CompareScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ReferenceCompareScreen } from './src/screens/ReferenceCompareScreen';
 import { ReferencePickerScreen } from './src/screens/ReferencePickerScreen';
 import { ResultsScreen } from './src/screens/ResultsScreen';
+import { StrokePickerScreen } from './src/screens/StrokePickerScreen';
+import { StrokeStackScreen } from './src/screens/StrokeStackScreen';
 import { VideoSetupScreen } from './src/screens/VideoSetupScreen';
 import { colors } from './src/theme/colors';
 
 // A typed screen state replaces a navigation library while the app has few screens.
-type Screen = 'home' | 'videoSetup' | 'results' | 'history' | 'compare' | 'referencePicker' | 'referenceCompare';
+type Screen =
+  | 'home'
+  | 'videoSetup'
+  | 'results'
+  | 'history'
+  | 'compare'
+  | 'referencePicker'
+  | 'referenceCompare'
+  | 'strokePicker'
+  | 'strokeStack';
 // Where Back on the results screen returns to.
 type ResultsOrigin = 'videoSetup' | 'history';
 
@@ -34,6 +46,8 @@ export default function App() {
   const [compareIds, setCompareIds] = useState<[string, string] | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [referenceId, setReferenceId] = useState<string | null>(null);
+  // Strokes chosen for the key-moment comparison; kept while moving between sessions.
+  const [strokeSelection, setStrokeSelection] = useState<StrokeSelection[]>([]);
   // Guards against a second tap opening the library twice before state updates.
   const isPickingRef = useRef(false);
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -116,6 +130,7 @@ export default function App() {
     setStrokeType(null);
     setAnalysis(null);
     setErrorMessage(null);
+    setStrokeSelection([]);
   }
 
   function renderScreen() {
@@ -126,11 +141,26 @@ export default function App() {
           onBack={() => setScreen(resultsOrigin === 'history' ? 'history' : 'videoSetup')}
           onNewVideo={selectVideo}
           onCompareWithReference={() => setScreen('referencePicker')}
+          onCompareStrokes={() => setScreen('strokePicker')}
           onReferenceLabelChange={(label) =>
             setAnalysis((current) => (current ? { ...current, referenceLabel: label } : current))
           }
         />
       );
+    }
+    if (screen === 'strokePicker' && analysis?.sessionId) {
+      return (
+        <StrokePickerScreen
+          currentSession={analysis}
+          selection={strokeSelection}
+          onSelectionChange={setStrokeSelection}
+          onBack={() => setScreen('results')}
+          onCompare={() => setScreen('strokeStack')}
+        />
+      );
+    }
+    if (screen === 'strokeStack' && strokeSelection.length >= 2) {
+      return <StrokeStackScreen selection={strokeSelection} onBack={() => setScreen('strokePicker')} />;
     }
     if (screen === 'referencePicker' && analysis?.sessionId) {
       return (

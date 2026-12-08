@@ -23,6 +23,7 @@ type ApiSessionSummary = {
   camera_view?: string | null;
   reference_label?: string | null;
   has_curves?: boolean;
+  has_frames?: boolean;
 };
 
 type ApiComparison = {
@@ -53,6 +54,7 @@ function toSummary(raw: ApiSessionSummary): SessionSummary {
     cameraView: isCameraViewKind(raw.camera_view) ? raw.camera_view : null,
     referenceLabel: typeof raw.reference_label === 'string' ? raw.reference_label : null,
     hasCurves: raw.has_curves === true,
+    hasFrames: raw.has_frames === true,
   };
 }
 
@@ -175,6 +177,15 @@ async function request<T>(path: string, init: RequestInit, parse: (body: unknown
   } finally {
     clearTimeout(timeout);
   }
+}
+
+// Image of one key moment; null when the server address is unknown.
+export function keyFrameUrl(sessionId: string, strokeNumber: number, moment: string): string | null {
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    return null;
+  }
+  return `${apiUrl}/sessions/${encodeURIComponent(sessionId)}/frames/${strokeNumber}/${encodeURIComponent(moment)}`;
 }
 
 export function listSessions(): Promise<RequestResult<SessionSummary[]>> {

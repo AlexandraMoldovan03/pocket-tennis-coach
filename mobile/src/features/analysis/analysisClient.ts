@@ -7,6 +7,9 @@ import type {
   CameraView,
   FeedbackBasis,
   FeedbackItem,
+  KeyMoment,
+  KeyMomentKind,
+  StrokeKeyFrames,
   SwingResult,
 } from './types';
 
@@ -57,6 +60,7 @@ export type ApiResponse = {
   created_at?: string | null;
   camera_view?: unknown;
   reference_label?: string | null;
+  key_frames?: unknown;
 };
 
 const FEEDBACK_BASES: readonly FeedbackBasis[] = ['within_session', 'heuristic_threshold', 'measurement_quality'];
@@ -112,6 +116,43 @@ function toCameraView(raw: unknown): CameraView | null {
   };
 }
 
+const KEY_MOMENTS: readonly KeyMomentKind[] = ['racket_back', 'forward_start', 'pre_contact', 'contact', 'finish'];
+
+// Optional like feedback: malformed strokes or moments are dropped.
+function toKeyFrames(raw: unknown): StrokeKeyFrames[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.flatMap((entry): StrokeKeyFrames[] => {
+    if (!entry || typeof entry !== 'object') {
+      return [];
+    }
+    const stroke = entry as Record<string, unknown>;
+    if (typeof stroke.number !== 'number' || !Array.isArray(stroke.moments)) {
+      return [];
+    }
+    const moments = stroke.moments.flatMap((item): KeyMoment[] => {
+      if (!item || typeof item !== 'object') {
+        return [];
+      }
+      const moment = item as Record<string, unknown>;
+      const kind = KEY_MOMENTS.find((value) => value === moment.moment);
+      const offsetMs = numberOrNull(moment.offset_ms);
+      if (!kind || offsetMs === null) {
+        return [];
+      }
+      return [{
+        moment: kind,
+        label: typeof moment.label === 'string' ? moment.label : kind,
+        frameIndex: numberOrNull(moment.frame_index) ?? 0,
+        offsetMs,
+        hasImage: moment.has_image === true,
+      }];
+    });
+    return [{ number: stroke.number, moments }];
+  });
+}
+
 function toSwing(swing: ApiSwing): SwingResult {
   return {
     number: swing.number,
@@ -144,6 +185,7 @@ export function toResult(response: ApiResponse): AnalysisResult {
     createdAt: typeof response.created_at === 'string' ? response.created_at : null,
     cameraView: toCameraView(response.camera_view),
     referenceLabel: typeof response.reference_label === 'string' ? response.reference_label : null,
+    keyFrames: toKeyFrames(response.key_frames),
   };
 }
 

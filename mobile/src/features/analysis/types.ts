@@ -41,6 +41,24 @@ export type CameraView = {
   feetVisibleFraction: number | null;
 };
 
+export type KeyMomentKind = 'racket_back' | 'forward_start' | 'pre_contact' | 'contact' | 'finish';
+
+// One key moment of a stroke. Contact is estimated as peak wrist speed.
+export type KeyMoment = {
+  moment: KeyMomentKind;
+  label: string;
+  frameIndex: number;
+  // Relative to the estimated contact; negative before it.
+  offsetMs: number;
+  hasImage: boolean;
+};
+
+// The same five moments for every stroke, each with a still image on the server.
+export type StrokeKeyFrames = {
+  number: number;
+  moments: KeyMoment[];
+};
+
 export type AnalysisResult = {
   strokeType: StrokeType;
   video: {
@@ -62,4 +80,6 @@ export type AnalysisResult = {
   cameraView: CameraView | null;
   // Set when this saved session is marked as a reference.
   referenceLabel: string | null;
+  // Empty for results saved before key-frame images existed.
+  keyFrames: StrokeKeyFrames[];
 };

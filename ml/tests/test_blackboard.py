@@ -184,9 +184,10 @@ class ControllerTest(unittest.TestCase):
         self.assertTrue(GOAL <= board.available())
         self.assertEqual([entry.source for entry in board.history],
                          ["StrokeDetector", "CameraViewEstimator", "StrokeKinematics",
-                          "BiomechanicsAnalyzer", "FeedbackGenerator"])
+                          "KeyFrameExtractor", "BiomechanicsAnalyzer", "FeedbackGenerator"])
+        self.assertEqual(board.key_frames, [])  # no video, so no images
         self.assertIsNone(board.reference_comparison)  # no reference was given
-        self.assertEqual(len(build_controller()._sources), 7)
+        self.assertEqual(len(build_controller()._sources), 8)
 
 
 if __name__ == "__main__":

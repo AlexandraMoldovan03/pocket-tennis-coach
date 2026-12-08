@@ -23,12 +23,13 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from blackboard import AnalysisConfig, ControllerError, analyze_video, compare_with_reference
 from pose_pipeline import InvalidVideoError
 from pose_pipeline.video_io import SUPPORTED_EXTENSIONS
-from sessions import SessionStore, StoredSession, compare_results, reference_warnings
+from sessions import FrameStore, SessionStore, StoredSession, compare_results, reference_warnings
 from stroke_analysis.camera_view import CameraView
 from stroke_analysis.curves import StrokeCurve
 
@@ -50,7 +51,8 @@ async def no_store(request: Request, call_next):  # type: ignore[no-untyped-def]
     """Session data changes with every analysis; stop clients (iOS URL cache)
     from showing an older list."""
     response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
+    # Key-frame images set their own (cacheable) header: they never change.
+    response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
@@ -94,6 +96,19 @@ class CameraViewResult(BaseModel):
     frames_used: int
 
 
+class KeyMomentResult(BaseModel):
+    moment: Literal["racket_back", "forward_start", "pre_contact", "contact", "finish"]
+    label: str
+    frame_index: int
+    offset_ms: float
+    has_image: bool
+
+
+class StrokeKeyFramesResult(BaseModel):
+    number: int
+    moments: list[KeyMomentResult]
+
+
 class AnalysisResponse(BaseModel):
     stroke_type: StrokeType
     video: VideoInfo
@@ -108,6 +123,8 @@ class AnalysisResponse(BaseModel):
     camera_view: CameraViewResult | None = None
     # Set on sessions loaded from the history that were marked as a reference.
     reference_label: str | None = None
+    # Added with key-frame images; empty for sessions analysed before them.
+    key_frames: list[StrokeKeyFramesResult] = []
 
 
 class SessionSummary(BaseModel):
@@ -122,6 +139,8 @@ class SessionSummary(BaseModel):
     # False for sessions saved before stroke curves were stored; they cannot
     # take part in a reference comparison.
     has_curves: bool = False
+    # False for sessions analysed before key-frame images were stored.
+    has_frames: bool = False
 
 
 class ReferenceLabel(BaseModel):
@@ -225,6 +244,11 @@ def get_store() -> SessionStore:
     return SessionStore(DATA_DIR / "sessions.sqlite3")
 
 
+@lru_cache(maxsize=1)
+def get_frame_store() -> FrameStore:
+    return FrameStore(DATA_DIR / "frames")
+
+
 @app.get("/health")
 def health() -> dict[str, bool]:
     return {"ok": True, "model_available": MODEL_PATH.is_file()}
@@ -249,6 +273,7 @@ def create_analysis(
     video: UploadFile = File(...),
     stroke_type: StrokeType = Form(...),
     store: SessionStore = Depends(get_store),
+    frame_store: FrameStore = Depends(get_frame_store),
 ) -> AnalysisResponse:
     suffix = Path(video.filename or "").suffix.lower()
     if suffix not in SUPPORTED_EXTENSIONS:
@@ -307,6 +332,7 @@ def create_analysis(
         processing_ms=round((time.perf_counter() - started) * 1000, 0),
         feedback=[FeedbackResult(**asdict(item)) for item in board.feedback],
         camera_view=_camera_view_result(board.camera_view),
+        key_frames=[StrokeKeyFramesResult(**item.to_dict()) for item in board.key_frames or []],
     )
     stored = response.model_dump(exclude={"session_id", "created_at", "reference_label"})
     # Curves are kept for reference comparisons but not sent to the app.
@@ -315,7 +341,11 @@ def create_analysis(
         session = store.add(stroke_type, stored)
     except Exception:  # noqa: BLE001 - the analysis is still valid without history
         logger.exception("Could not save the session")
-        return response
+        return response.model_copy(update={"key_frames": []})
+    try:
+        frame_store.save(session.id, board.key_frames or [])
+    except Exception:  # noqa: BLE001 - the images are optional; the app shows placeholders
+        logger.exception("Could not save the key-frame images")
     return response.model_copy(update={"session_id": session.id, "created_at": session.created_at})
 
 
@@ -333,6 +363,8 @@ def _summary(session: StoredSession) -> SessionSummary:
         camera_view=(session.result.get("camera_view") or {}).get("view"),
         reference_label=session.reference_label,
         has_curves=bool(session.result.get("stroke_curves")),
+        has_frames=any(m.get("has_image") for stroke in session.result.get("key_frames") or []
+                       for m in stroke.get("moments", [])),
     )
 
 
@@ -375,10 +407,23 @@ def unmark_reference(session_id: str, store: SessionStore = Depends(get_store)) 
 
 
 @app.delete("/sessions/{session_id}", status_code=204)
-def delete_session(session_id: str, store: SessionStore = Depends(get_store)) -> Response:
+def delete_session(session_id: str, store: SessionStore = Depends(get_store),
+                   frame_store: FrameStore = Depends(get_frame_store)) -> Response:
     if not store.delete(session_id):
         raise HTTPException(404, "Session not found.")
+    frame_store.delete(session_id)
     return Response(status_code=204)
+
+
+@app.get("/sessions/{session_id}/frames/{number}/{moment}")
+def get_key_frame(session_id: str, number: int, moment: str,
+                  frame_store: FrameStore = Depends(get_frame_store)) -> FileResponse:
+    """One key-moment image (JPEG) of one stroke."""
+    path = frame_store.path(session_id, number, moment)
+    if path is None:
+        raise HTTPException(404, "Image not found.")
+    # An analysis never changes after it is saved, so the image can be cached.
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.get("/comparisons", response_model=ComparisonResponse)

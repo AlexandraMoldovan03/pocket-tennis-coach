@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from api import main as api
-from sessions import SessionStore, compare_results
+from sessions import FrameStore, SessionStore, compare_results
 
 
 def make_result(speeds: list[float], elbows: list[float | None], feedback_ids: list[str],
@@ -132,7 +132,8 @@ class SessionApiTest(TempStoreCase):
         self.assertEqual(comparison.baseline.id, older.id)
         self.assertEqual(comparison.metrics[0].median_change, 2.0)
 
-        self.assertEqual(api.delete_session(older.id, self.store).status_code, 204)
+        frames = FrameStore(Path(self._dir.name) / "frames")
+        self.assertEqual(api.delete_session(older.id, self.store, frames).status_code, 204)
         with self.assertRaises(HTTPException) as missing:
             api.get_session(older.id, self.store)
         self.assertEqual(missing.exception.status_code, 404)

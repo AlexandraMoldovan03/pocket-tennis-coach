@@ -1,4 +1,4 @@
-import type { CameraViewKind } from '../analysis/types';
+import type { CameraViewKind, StrokeKeyFrames, SwingResult } from '../analysis/types';
 import type { StrokeType } from '../video/types';
 
 // Saved analyses on the local analysis server, and comparisons between them.
@@ -14,6 +14,19 @@ export type SessionSummary = {
   referenceLabel: string | null;
   // False for sessions analysed before stroke curves were stored.
   hasCurves: boolean;
+  // False for sessions analysed before key-frame images were stored.
+  hasFrames: boolean;
+};
+
+// One stroke chosen for the side-by-side key-moment comparison. It carries
+// everything the comparison screen shows, so that screen needs no requests.
+export type StrokeSelection = {
+  sessionId: string;
+  // A reference name, or the session date.
+  sessionLabel: string;
+  isReference: boolean;
+  swing: SwingResult | null;
+  keyFrames: StrokeKeyFrames;
 };
 
 export type MetricStats = {

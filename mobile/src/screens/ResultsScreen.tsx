@@ -19,6 +19,8 @@ type ResultsScreenProps = {
   onNewVideo: () => void;
   // Opens the reference picker for this saved session.
   onCompareWithReference: () => void;
+  // Opens the stroke picker for the side-by-side key-moment comparison.
+  onCompareStrokes: () => void;
   onReferenceLabelChange: (label: string | null) => void;
 };
 
@@ -29,6 +31,7 @@ export function ResultsScreen({
   onBack,
   onNewVideo,
   onCompareWithReference,
+  onCompareStrokes,
   onReferenceLabelChange,
 }: ResultsScreenProps) {
   const { swings, video } = result;
@@ -92,6 +95,9 @@ export function ResultsScreen({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Swings</Text>
+        {result.sessionId && swings.length > 0 && (
+          <SecondaryButton label="Compare Strokes Side by Side" icon="layers" onPress={onCompareStrokes} />
+        )}
         {swings.length === 0 ? (
           <View style={styles.emptyCard}>
             <Feather name="search" size={22} color={colors.textTertiary} />
