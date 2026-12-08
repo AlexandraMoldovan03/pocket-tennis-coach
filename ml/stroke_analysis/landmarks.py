@@ -10,8 +10,10 @@ import numpy as np
 
 NUM_LANDMARKS = 33
 MIN_VISIBILITY = 0.5
-MAX_GAP_FRAMES = 6  # ~0.2 s at 30 fps; longer gaps stay missing
-SMOOTHING_WINDOW = 5
+# Defined in time, not frames, so that 30 fps and 120 fps videos are cleaned
+# the same way. At 30 fps they equal the original 6-frame gap and 5-frame window.
+MAX_GAP_MS = 200.0  # longer gaps stay missing
+SMOOTHING_WINDOW_MS = 5 * 1000.0 / 30.0  # ~167 ms
 
 
 @dataclass(frozen=True)
@@ -89,12 +91,28 @@ def _moving_average(values: np.ndarray, window: int) -> np.ndarray:
     return smoothed
 
 
+def frame_windows(timestamps_ms: np.ndarray) -> tuple[int, int]:
+    """(max gap, smoothing window) in frames for this frame rate.
+
+    The smoothing window is odd so the moving average stays centred.
+    """
+    steps = np.diff(timestamps_ms)
+    steps = steps[np.isfinite(steps) & (steps > 0)]
+    frame_ms = float(np.median(steps)) if steps.size else 1000.0 / 30.0
+    max_gap = max(1, round(MAX_GAP_MS / frame_ms))
+    window = max(1, round(SMOOTHING_WINDOW_MS / frame_ms))
+    if window % 2 == 0:
+        window += 1
+    return max_gap, window
+
+
 def clean(series: LandmarkSeries) -> LandmarkSeries:
     """Drops low-visibility points, bridges short gaps and smooths jitter."""
     world = series.world.copy()
     world[series.visibility < MIN_VISIBILITY] = np.nan
+    max_gap, window = frame_windows(series.timestamps_ms)
     for landmark in range(NUM_LANDMARKS):
         for axis in range(3):
-            column = _fill_short_gaps(world[:, landmark, axis], MAX_GAP_FRAMES)
-            world[:, landmark, axis] = _moving_average(column, SMOOTHING_WINDOW)
+            column = _fill_short_gaps(world[:, landmark, axis], max_gap)
+            world[:, landmark, axis] = _moving_average(column, window)
     return LandmarkSeries(series.timestamps_ms, world, series.image, series.visibility)

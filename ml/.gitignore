@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 # Downloaded model weights and generated results
 models/*.task
+models/*.tflite
 output/
 # Local session history (analysis results, never videos)
 data/
