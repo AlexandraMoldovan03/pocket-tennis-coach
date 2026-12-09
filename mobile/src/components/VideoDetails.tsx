@@ -43,17 +43,15 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     padding: spacing.md,
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
     borderRadius: radius.md,
   },
   label: {
-    ...typography.eyebrow,
-    color: colors.textTertiary,
+    ...typography.footnote,
+    color: colors.textSecondary,
   },
   value: {
-    ...typography.label,
-    fontSize: 15,
+    ...typography.subhead,
+    fontWeight: '600',
     color: colors.textPrimary,
   },
   valueMissing: {

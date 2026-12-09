@@ -1,15 +1,13 @@
-import Feather from '@expo/vector-icons/Feather';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
-import { PrimaryButton } from '../components/PrimaryButton';
-import { SecondaryButton } from '../components/SecondaryButton';
 import { SessionRow } from '../components/SessionRow';
+import { Button, EmptyState, ErrorState, LoadingState } from '../components/ui';
 import { listSessions } from '../features/sessions/sessionsClient';
 import type { SessionSummary } from '../features/sessions/types';
 import { colors } from '../theme/colors';
-import { radius, spacing } from '../theme/spacing';
+import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
 type HistoryScreenProps = {
@@ -97,24 +95,17 @@ export function HistoryScreen({ onBack, onOpenSession, onCompare, errorMessage }
 
   function renderEmpty() {
     if (state.status === 'loading') {
-      return <ActivityIndicator color={colors.accent} style={styles.loader} />;
+      return <LoadingState message="Loading saved analyses…" />;
     }
     if (state.status === 'error') {
-      return (
-        <View style={styles.emptyCard}>
-          <Feather name="wifi-off" size={22} color={colors.textTertiary} />
-          <Text style={styles.emptyText}>{state.message}</Text>
-          <SecondaryButton label="Try Again" icon="refresh-cw" onPress={load} />
-        </View>
-      );
+      return <ErrorState message={state.message} onRetry={load} />;
     }
     return (
-      <View style={styles.emptyCard}>
-        <Feather name="bar-chart-2" size={22} color={colors.textTertiary} />
-        <Text style={styles.emptyText}>
-          No saved analyses yet. Each analysis you run is saved here automatically.
-        </Text>
-      </View>
+      <EmptyState
+        layout="centered"
+        icon="bar-chart-2"
+        message="No saved analyses yet. Each analysis you run is saved here automatically."
+      />
     );
   }
 
@@ -138,7 +129,7 @@ export function HistoryScreen({ onBack, onOpenSession, onCompare, errorMessage }
       />
       {isSelecting && (
         <View style={styles.footer}>
-          <PrimaryButton
+          <Button
             label="Compare Sessions"
             icon="git-pull-request"
             disabled={selectedIds.length !== 2}
@@ -201,23 +192,6 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: spacing.sm,
-  },
-  loader: {
-    marginTop: spacing.xxl,
-  },
-  emptyCard: {
-    alignItems: 'center',
-    gap: spacing.lg,
-    padding: spacing.xl,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-    borderWidth: 1.5,
-    borderRadius: radius.lg,
-  },
-  emptyText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    textAlign: 'center',
   },
   footer: {
     paddingHorizontal: spacing.xl,

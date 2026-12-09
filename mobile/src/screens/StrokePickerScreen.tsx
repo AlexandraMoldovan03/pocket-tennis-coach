@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { BackButton } from '../components/BackButton';
 import { KeyFrameImage } from '../components/KeyFrameImage';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { Button } from '../components/ui';
 import type { AnalysisResult, StrokeKeyFrames } from '../features/analysis/types';
 import { formatSessionDate } from '../features/sessions/formatSession';
 import { getSession, listSessions } from '../features/sessions/sessionsClient';
@@ -216,7 +216,7 @@ export function StrokePickerScreen({
             : `${selection.length} of ${MAX_SELECTED_STROKES} selected`}
           {isFull ? ' · tap a selected stroke to remove it' : ''}
         </Text>
-        <PrimaryButton
+        <Button
           label="Compare Strokes"
           icon="layers"
           disabled={selection.length < 2}

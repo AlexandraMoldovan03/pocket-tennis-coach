@@ -1,17 +1,16 @@
-import Feather from '@expo/vector-icons/Feather';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
 import { CameraViewCard } from '../components/CameraViewCard';
 import { FeedbackSection } from '../components/FeedbackSection';
 import { ReferenceCard } from '../components/ReferenceCard';
-import { SecondaryButton } from '../components/SecondaryButton';
 import { SkeletonPlayer } from '../components/SkeletonPlayer';
 import { StatTile } from '../components/StatTile';
 import { SwingCard } from '../components/SwingCard';
+import { Button, EmptyState, Section } from '../components/ui';
 import type { AnalysisResult } from '../features/analysis/types';
 import { colors } from '../theme/colors';
-import { radius, spacing } from '../theme/spacing';
+import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
 type ResultsScreenProps = {
@@ -75,8 +74,7 @@ export function ResultsScreen({
       </View>
 
       {videoUri && result.poseTrack && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Replay</Text>
+        <Section title="Replay">
           <SkeletonPlayer
             uri={videoUri}
             track={result.poseTrack}
@@ -85,22 +83,19 @@ export function ResultsScreen({
             videoHeight={video.height}
             durationMs={video.durationMs}
           />
-        </View>
+        </Section>
       )}
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Feedback</Text>
+      <Section title="Feedback">
         <FeedbackSection feedback={feedback} />
-      </View>
+      </Section>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Camera setup</Text>
+      <Section title="Camera setup">
         <CameraViewCard camera={result.cameraView} note={cameraNote?.message ?? null} />
-      </View>
+      </Section>
 
       {result.sessionId && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Reference</Text>
+        <Section title="Reference">
           <ReferenceCard
             key={result.sessionId}
             sessionId={result.sessionId}
@@ -108,21 +103,18 @@ export function ResultsScreen({
             onCompare={onCompareWithReference}
             onLabelChange={onReferenceLabelChange}
           />
-        </View>
+        </Section>
       )}
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Swings</Text>
+      <Section title="Swings">
         {result.sessionId && swings.length > 0 && (
-          <SecondaryButton label="Compare Strokes Side by Side" icon="layers" onPress={onCompareStrokes} />
+          <Button variant="secondary" label="Compare Strokes Side by Side" icon="layers" onPress={onCompareStrokes} />
         )}
         {swings.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Feather name="search" size={22} color={colors.textTertiary} />
-            <Text style={styles.emptyText}>
-              No swings were detected. Make sure your whole body and racket arm are visible.
-            </Text>
-          </View>
+          <EmptyState
+            icon="search"
+            message="No swings were detected. Make sure your whole body and racket arm are visible."
+          />
         ) : (
           swings.map((swing) => (
             <SwingCard
@@ -133,7 +125,7 @@ export function ResultsScreen({
             />
           ))
         )}
-      </View>
+      </Section>
 
       <Text style={styles.disclaimer}>
         Measurements are estimated by MediaPipe from a single 2D video. Impact is approximated as
@@ -142,7 +134,7 @@ export function ResultsScreen({
         thresholds that have not yet been validated by a coach.
       </Text>
 
-      <SecondaryButton label="Analyze Another Video" icon="video" onPress={onNewVideo} />
+      <Button variant="secondary" label="Analyze Another Video" icon="video" onPress={onNewVideo} />
     </ScrollView>
   );
 }
@@ -175,28 +167,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
-  },
-  section: {
-    gap: spacing.md,
-  },
-  sectionTitle: {
-    ...typography.title,
-    color: colors.textPrimary,
-  },
-  emptyCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    padding: spacing.xl,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-    borderWidth: 1.5,
-    borderRadius: radius.lg,
-  },
-  emptyText: {
-    ...typography.caption,
-    flex: 1,
-    color: colors.textSecondary,
   },
   disclaimer: {
     ...typography.caption,

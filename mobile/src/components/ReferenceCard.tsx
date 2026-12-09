@@ -2,11 +2,11 @@ import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Button } from './ui';
 import { markReference, unmarkReference } from '../features/sessions/sessionsClient';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
-import { SecondaryButton } from './SecondaryButton';
 
 type ReferenceCardProps = {
   sessionId: string;
@@ -58,7 +58,7 @@ export function ReferenceCard({ sessionId, initialLabel, onCompare, onLabelChang
 
   return (
     <View style={styles.card}>
-      <SecondaryButton label="Compare With a Reference" icon="users" onPress={onCompare} />
+      <Button variant="secondary" label="Compare With a Reference" icon="users" onPress={onCompare} />
 
       {label !== null ? (
         <View style={styles.markedRow}>
@@ -66,7 +66,7 @@ export function ReferenceCard({ sessionId, initialLabel, onCompare, onLabelChang
           <Text style={styles.markedText}>
             Used as reference: <Text style={styles.markedLabel}>{label}</Text>
           </Text>
-          <SecondaryButton label="Remove" onPress={remove} disabled={isBusy} />
+          <Button variant="secondary" label="Remove" onPress={remove} disabled={isBusy} />
         </View>
       ) : isEditing ? (
         <View style={styles.form}>
@@ -87,15 +87,15 @@ export function ReferenceCard({ sessionId, initialLabel, onCompare, onLabelChang
           />
           <View style={styles.formButtons}>
             <View style={styles.flex}>
-              <SecondaryButton label="Cancel" onPress={() => setIsEditing(false)} disabled={isBusy} />
+              <Button variant="secondary" label="Cancel" onPress={() => setIsEditing(false)} disabled={isBusy} />
             </View>
             <View style={styles.flex}>
-              <SecondaryButton label="Save" icon="check" onPress={save} disabled={isBusy || !draft.trim()} />
+              <Button variant="secondary" label="Save" icon="check" onPress={save} disabled={isBusy || !draft.trim()} />
             </View>
           </View>
         </View>
       ) : (
-        <SecondaryButton label="Use as Reference" icon="award" onPress={() => setIsEditing(true)} />
+        <Button variant="secondary" label="Use as Reference" icon="award" onPress={() => setIsEditing(true)} />
       )}
 
       {error && (

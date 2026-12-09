@@ -10,17 +10,23 @@ type StatTileProps = {
   unit?: string;
 };
 
-// Missing values are shown as unavailable instead of being estimated.
+// One measurement. Missing values are shown as unavailable instead of being
+// estimated. Values use tabular numbers so tiles in a row line up.
 export function StatTile({ label, value, unit }: StatTileProps) {
+  const isDegrees = unit === '°';
   return (
-    <View style={styles.tile}>
+    <View
+      style={styles.tile}
+      accessible
+      accessibilityLabel={`${label}: ${value === null ? 'not available' : `${value}${isDegrees ? ' degrees' : unit ? ` ${unit}` : ''}`}`}
+    >
       <Text style={styles.label} numberOfLines={2}>
         {label}
       </Text>
       <Text style={[styles.value, value === null && styles.valueMissing]} numberOfLines={1}>
         {value ?? 'N/A'}
         {value !== null && unit && (
-          <Text style={unit === '°' ? undefined : styles.unit}>{unit === '°' ? unit : ` ${unit}`}</Text>
+          <Text style={isDegrees ? undefined : styles.unit}>{isDegrees ? unit : ` ${unit}`}</Text>
         )}
       </Text>
     </View>
@@ -30,26 +36,27 @@ export function StatTile({ label, value, unit }: StatTileProps) {
 const styles = StyleSheet.create({
   tile: {
     flex: 1,
+    // Tiles in a row share one height; the value sits at the bottom so values
+    // line up even when one label wraps to two lines.
+    justifyContent: 'space-between',
     gap: spacing.xs,
     padding: spacing.md,
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
     borderRadius: radius.md,
   },
   label: {
-    ...typography.eyebrow,
-    color: colors.textTertiary,
+    ...typography.footnote,
+    color: colors.textSecondary,
   },
   value: {
-    ...typography.title,
+    ...typography.metric,
     color: colors.textPrimary,
   },
   valueMissing: {
     color: colors.textTertiary,
   },
   unit: {
-    ...typography.caption,
+    ...typography.metricUnit,
     color: colors.textSecondary,
   },
 });

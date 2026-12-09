@@ -1,4 +1,3 @@
-import Feather from '@expo/vector-icons/Feather';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { formatBodyFraction } from '../features/analysis/racketFormat';
@@ -6,8 +5,9 @@ import { STROKE_CHECK_PRESENTATION } from '../features/analysis/strokeCheckPrese
 import type { StrokeCheck, StrokeRacket, SwingResult } from '../features/analysis/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
-import { typography } from '../theme/typography';
+import { tabularNumbers, typography } from '../theme/typography';
 import { StatTile } from './StatTile';
+import { StatusBadge } from './ui';
 
 type SwingCardProps = {
   swing: SwingResult;
@@ -39,12 +39,7 @@ export function SwingCard({ swing, racket, check }: SwingCardProps) {
         <Text style={styles.title}>Swing {swing.number}</Text>
         <Text style={styles.time}>Impact at {formatTimestamp(swing.impactMs)}</Text>
       </View>
-      {badge ? (
-        <View style={[styles.badge, { backgroundColor: badge.background }]}>
-          <Feather name={badge.icon} size={13} color={badge.color} />
-          <Text style={[styles.badgeText, { color: badge.color }]}>{badge.label}</Text>
-        </View>
-      ) : null}
+      {badge ? <StatusBadge label={badge.label} icon={badge.icon} tone={badge.tone} /> : null}
       <View style={styles.row}>
         <StatTile label="Elbow at impact" value={formatDegrees(swing.elbowAngleAtImpactDeg)} unit="°" />
         <StatTile label="Min knee angle" value={formatDegrees(swing.minRightKneeAngleDeg)} unit="°" />
@@ -72,8 +67,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.lg,
     backgroundColor: colors.surfaceRaised,
-    borderColor: colors.border,
-    borderWidth: 1,
     borderRadius: radius.lg,
   },
   header: {
@@ -87,23 +80,12 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   time: {
-    ...typography.caption,
-    color: colors.accent,
+    ...typography.footnote,
+    ...tabularNumbers,
+    color: colors.textSecondary,
   },
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-  },
-  badgeText: {
-    ...typography.caption,
   },
 });

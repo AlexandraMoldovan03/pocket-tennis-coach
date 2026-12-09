@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
-import { SecondaryButton } from '../components/SecondaryButton';
+import { Button } from '../components/ui';
 import { formatSessionDate, strokeLabel } from '../features/sessions/formatSession';
 import { listSessions } from '../features/sessions/sessionsClient';
 import type { SessionSummary } from '../features/sessions/types';
@@ -75,7 +75,7 @@ export function ReferencePickerScreen({ sessionId, onBack, onSelect }: Reference
       return (
         <View style={styles.emptyCard}>
           <Text style={styles.emptyText}>{state.message}</Text>
-          <SecondaryButton label="Try Again" icon="refresh-cw" onPress={load} />
+          <Button variant="secondary" label="Try Again" icon="refresh-cw" onPress={load} />
         </View>
       );
     }

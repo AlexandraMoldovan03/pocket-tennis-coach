@@ -8,6 +8,7 @@ import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { DrillPanel } from './DrillPanel';
+import { StatusBadge, type StatusTone } from './ui';
 
 type FeedbackCardProps = {
   item: FeedbackItem;
@@ -22,17 +23,17 @@ const GROUP_ICONS: Record<FeedbackGroup, keyof typeof Feather.glyphMap> = {
 };
 
 const GROUP_COLORS: Record<FeedbackGroup, string> = {
-  strength: colors.accent,
-  improvement: colors.caution,
-  limitation: colors.info,
+  strength: colors.strength,
+  improvement: colors.improvement,
+  limitation: colors.limitation,
   observation: colors.textSecondary,
 };
 
-const BASIS_STYLES = {
-  within_session: { color: colors.accent, background: colors.accentSoft, icon: 'bar-chart-2' },
-  heuristic_threshold: { color: colors.caution, background: colors.cautionSoft, icon: 'alert-triangle' },
-  measurement_quality: { color: colors.info, background: colors.infoSoft, icon: 'camera' },
-} as const;
+const BASIS_STYLES: Record<FeedbackItem['basis'], { tone: StatusTone; icon: keyof typeof Feather.glyphMap }> = {
+  within_session: { tone: 'neutral', icon: 'bar-chart-2' },
+  heuristic_threshold: { tone: 'caution', icon: 'alert-triangle' },
+  measurement_quality: { tone: 'limitation', icon: 'camera' },
+};
 
 function FeedbackCardComponent({ item, group }: FeedbackCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -46,10 +47,7 @@ function FeedbackCardComponent({ item, group }: FeedbackCardProps) {
         <Text style={styles.title}>{item.title}</Text>
       </View>
 
-      <View style={[styles.basis, { backgroundColor: basis.background }]}>
-        <Feather name={basis.icon} size={12} color={basis.color} />
-        <Text style={[styles.basisLabel, { color: basis.color }]}>{BASIS_LABELS[item.basis]}</Text>
-      </View>
+      <StatusBadge label={BASIS_LABELS[item.basis]} icon={basis.icon} tone={basis.tone} />
 
       <Text style={styles.message}>{item.message}</Text>
 
@@ -104,20 +102,6 @@ const styles = StyleSheet.create({
     ...typography.label,
     flex: 1,
     color: colors.textPrimary,
-  },
-  basis: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-  },
-  basisLabel: {
-    ...typography.caption,
-    fontSize: 12,
-    fontWeight: '700',
   },
   message: {
     ...typography.body,

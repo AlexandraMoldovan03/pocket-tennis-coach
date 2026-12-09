@@ -4,8 +4,8 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 
 import { BackButton } from '../components/BackButton';
 import { MetricComparisonCard } from '../components/MetricComparisonCard';
+import { Button } from '../components/ui';
 import { cameraViewLabel } from '../features/analysis/cameraViewPresentation';
-import { SecondaryButton } from '../components/SecondaryButton';
 import { formatSessionDate, strokeLabel } from '../features/sessions/formatSession';
 import { compareSessions } from '../features/sessions/sessionsClient';
 import type { FeedbackReference, SessionComparison, SessionSummary } from '../features/sessions/types';
@@ -83,7 +83,7 @@ export function CompareScreen({ firstId, secondId, onBack }: CompareScreenProps)
       return (
         <View style={styles.errorCard}>
           <Text style={styles.errorText}>{state.message}</Text>
-          <SecondaryButton label="Try Again" icon="refresh-cw" onPress={load} />
+          <Button variant="secondary" label="Try Again" icon="refresh-cw" onPress={load} />
         </View>
       );
     }

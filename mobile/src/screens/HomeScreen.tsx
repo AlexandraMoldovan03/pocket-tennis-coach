@@ -3,8 +3,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '../components/AppHeader';
 import { CourtIllustration } from '../components/CourtIllustration';
-import { PrimaryButton } from '../components/PrimaryButton';
 import { ProgressCard, type ProgressState } from '../components/ProgressCard';
+import { Button, Section } from '../components/ui';
 import { listSessions } from '../features/sessions/sessionsClient';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
@@ -52,7 +52,7 @@ export function HomeScreen({ onAnalyzePress, onHistoryPress, errorMessage }: Hom
       <CourtIllustration />
 
       <View style={styles.action}>
-        <PrimaryButton label="Analyze My Stroke" icon="arrow-right" onPress={onAnalyzePress} />
+        <Button label="Analyze My Stroke" icon="arrow-right" onPress={onAnalyzePress} />
         {errorMessage && (
           <Text style={styles.notice} accessibilityRole="alert">
             {errorMessage}
@@ -60,10 +60,9 @@ export function HomeScreen({ onAnalyzePress, onHistoryPress, errorMessage }: Hom
         )}
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Your progress</Text>
+      <Section title="Your progress">
         <ProgressCard state={progress} onPress={onHistoryPress} />
-      </View>
+      </Section>
     </ScrollView>
   );
 }
@@ -101,12 +100,5 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
     textAlign: 'center',
-  },
-  section: {
-    gap: spacing.lg,
-  },
-  sectionTitle: {
-    ...typography.title,
-    color: colors.textPrimary,
   },
 });

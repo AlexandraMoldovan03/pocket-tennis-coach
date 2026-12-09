@@ -4,7 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 
 import { BackButton } from '../components/BackButton';
 import { ReferenceCurveChart } from '../components/ReferenceCurveChart';
-import { SecondaryButton } from '../components/SecondaryButton';
+import { Button } from '../components/ui';
 import { formatChange, formatMetricValue, formatSessionDate, strokeLabel } from '../features/sessions/formatSession';
 import { compareWithReference } from '../features/sessions/sessionsClient';
 import type { ReferenceComparison } from '../features/sessions/types';
@@ -202,7 +202,7 @@ export function ReferenceCompareScreen({ sessionId, referenceId, onBack }: Refer
       {state.status === 'error' && (
         <View style={styles.errorCard}>
           <Text style={styles.errorText}>{state.message}</Text>
-          <SecondaryButton label="Try Again" icon="refresh-cw" onPress={load} />
+          <Button variant="secondary" label="Try Again" icon="refresh-cw" onPress={load} />
         </View>
       )}
       {state.status === 'ready' && <Body comparison={state.comparison} />}

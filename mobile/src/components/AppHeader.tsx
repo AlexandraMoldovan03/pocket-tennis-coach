@@ -2,8 +2,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { colors } from '../theme/colors';
-import { radius, spacing } from '../theme/spacing';
+import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
+import { StatusBadge } from './ui';
 
 export function AppHeader() {
   return (
@@ -21,9 +22,7 @@ export function AppHeader() {
         </Svg>
         <Text style={styles.wordmark}>PocketTennisCoach</Text>
       </View>
-      <View style={styles.badge}>
-        <Text style={styles.badgeLabel}>Preview</Text>
-      </View>
+      <StatusBadge label="Preview" tone="accent" />
     </View>
   );
 }
@@ -33,6 +32,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 44,
   },
   brand: {
     flexDirection: 'row',
@@ -40,17 +40,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   wordmark: {
-    ...typography.label,
+    ...typography.headline,
     color: colors.textPrimary,
-  },
-  badge: {
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  badgeLabel: {
-    ...typography.caption,
-    color: colors.accent,
   },
 });

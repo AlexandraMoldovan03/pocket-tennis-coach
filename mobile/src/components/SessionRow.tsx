@@ -7,6 +7,7 @@ import type { SessionSummary } from '../features/sessions/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
+import { StatusBadge } from './ui';
 
 type SessionRowProps = {
   session: SessionSummary;
@@ -44,12 +45,7 @@ export const SessionRow = memo(function SessionRow({ session, onPress, selected 
         </Text>
         <Text style={styles.details}>{details.join('  ·  ')}</Text>
         {session.referenceLabel !== null && (
-          <View style={styles.badge}>
-            <Feather name="award" size={12} color={colors.info} />
-            <Text style={styles.badgeText} numberOfLines={1}>
-              Reference · {session.referenceLabel}
-            </Text>
-          </View>
+          <StatusBadge label={`Reference · ${session.referenceLabel}`} icon="award" tone="info" numberOfLines={1} />
         )}
       </View>
       {!isSelecting && <Feather name="chevron-right" size={20} color={colors.textTertiary} />}
@@ -98,19 +94,5 @@ const styles = StyleSheet.create({
   details: {
     ...typography.caption,
     color: colors.textSecondary,
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    backgroundColor: colors.infoSoft,
-    borderRadius: radius.pill,
-  },
-  badgeText: {
-    ...typography.caption,
-    color: colors.info,
   },
 });

@@ -1,13 +1,13 @@
-import Feather from '@expo/vector-icons/Feather';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { GROUP_TITLES, groupFeedback } from '../features/analysis/feedbackPresentation';
 import type { FeedbackItem } from '../features/analysis/types';
 import { colors } from '../theme/colors';
-import { radius, spacing } from '../theme/spacing';
+import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { FeedbackCard } from './FeedbackCard';
+import { EmptyState } from './ui';
 
 type FeedbackSectionProps = {
   // Optional so a result from an older server (or state kept across a reload)
@@ -20,12 +20,10 @@ export function FeedbackSection({ feedback }: FeedbackSectionProps) {
 
   if (groups.length === 0) {
     return (
-      <View style={styles.emptyCard}>
-        <Feather name="message-square" size={22} color={colors.textTertiary} />
-        <Text style={styles.emptyText}>
-          No feedback is available for this analysis. The measurements below are still valid.
-        </Text>
-      </View>
+      <EmptyState
+        icon="message-square"
+        message="No feedback is available for this analysis. The measurements below are still valid."
+      />
     );
   }
 
@@ -54,21 +52,6 @@ const styles = StyleSheet.create({
   },
   groupTitle: {
     ...typography.eyebrow,
-    color: colors.textSecondary,
-  },
-  emptyCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    padding: spacing.xl,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-    borderWidth: 1.5,
-    borderRadius: radius.lg,
-  },
-  emptyText: {
-    ...typography.caption,
-    flex: 1,
     color: colors.textSecondary,
   },
 });

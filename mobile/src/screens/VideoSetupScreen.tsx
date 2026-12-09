@@ -1,11 +1,10 @@
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
-import { PrimaryButton } from '../components/PrimaryButton';
-import { SecondaryButton } from '../components/SecondaryButton';
 import { StrokeSelector } from '../components/StrokeSelector';
 import { VideoDetails } from '../components/VideoDetails';
 import { VideoPreview } from '../components/VideoPreview';
+import { Button, Section } from '../components/ui';
 import type { LocalVideo, StrokeType } from '../features/video/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
@@ -58,10 +57,9 @@ export function VideoSetupScreen({
 
       <VideoDetails metadata={video.metadata} />
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Stroke type</Text>
+      <Section title="Stroke type">
         <StrokeSelector value={strokeType} onChange={onStrokeTypeChange} />
-      </View>
+      </Section>
 
       <View style={styles.section}>
         {isAnalyzing ? (
@@ -75,7 +73,7 @@ export function VideoSetupScreen({
             </View>
           </View>
         ) : (
-          <PrimaryButton
+          <Button
             label="Analyze Stroke"
             icon="activity"
             onPress={onAnalyze}
@@ -83,9 +81,9 @@ export function VideoSetupScreen({
           />
         )}
         {isAnalyzing ? (
-          <SecondaryButton label="Cancel" icon="x" onPress={onCancelAnalysis} />
+          <Button variant="secondary" label="Cancel" icon="x" onPress={onCancelAnalysis} />
         ) : (
-          <SecondaryButton
+          <Button variant="secondary"
             label={isPicking ? 'Opening library…' : 'Change Video'}
             icon="refresh-cw"
             onPress={onChangeVideo}
@@ -132,10 +130,6 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: spacing.md,
-  },
-  sectionTitle: {
-    ...typography.title,
-    color: colors.textPrimary,
   },
   progressCard: {
     flexDirection: 'row',

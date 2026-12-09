@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   },
   frame: {
     width: '100%',
-    backgroundColor: '#000000',
+    backgroundColor: colors.videoBackground,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.lg,

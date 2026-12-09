@@ -17,7 +17,8 @@ import {
 import type { PoseTrack, SwingResult } from '../features/analysis/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
-import { typography } from '../theme/typography';
+import { tabularNumbers, typography } from '../theme/typography';
+import { Chip, SegmentedControl, type SegmentOption } from './ui';
 
 type SkeletonPlayerProps = {
   uri: string;
@@ -30,7 +31,11 @@ type SkeletonPlayerProps = {
 };
 
 const SPEEDS = [1, 0.5, 0.25] as const;
-const SPEED_LABELS: Record<(typeof SPEEDS)[number], string> = { 1: '1×', 0.5: '½×', 0.25: '¼×' };
+const SPEED_OPTIONS: SegmentOption<(typeof SPEEDS)[number]>[] = [
+  { value: 1, label: '1×', accessibilityLabel: 'Speed 1' },
+  { value: 0.5, label: '½×', accessibilityLabel: 'Speed 0.5' },
+  { value: 0.25, label: '¼×', accessibilityLabel: 'Speed 0.25' },
+];
 const MIN_ASPECT_RATIO = 3 / 4;
 
 // Plays the user's own video with the skeleton the pose model found drawn on top.
@@ -198,41 +203,27 @@ export function SkeletonPlayer({ uri, track, swings, videoWidth, videoHeight, du
         <Text style={styles.time}>
           {(timeMs / 1000).toFixed(1)} / {(totalMs / 1000).toFixed(1)} s
         </Text>
-        <View style={styles.speeds} accessibilityRole="radiogroup">
-          {SPEEDS.map((value) => (
-            <Pressable
-              key={value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: speed === value }}
-              accessibilityLabel={`Speed ${value}`}
-              onPress={() => changeSpeed(value)}
-              style={[styles.speed, speed === value && styles.speedSelected]}
-            >
-              <Text style={[styles.speedText, speed === value && styles.speedTextSelected]}>{SPEED_LABELS[value]}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <SegmentedControl
+          size="compact"
+          options={SPEED_OPTIONS}
+          value={speed}
+          onChange={changeSpeed}
+          accessibilityLabel="Playback speed"
+        />
       </View>
 
       {swings.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {swings.map((item) => (
-            <Pressable
+            <Chip
               key={item.number}
-              accessibilityRole="button"
+              label={`Stroke ${item.number}`}
               accessibilityLabel={`Jump to stroke ${item.number}`}
               onPress={() => seek(jumpTargetMs(swings, item.number))}
               disabled={!ready}
-              style={({ pressed }) => [
-                styles.chip,
-                swing?.number === item.number && styles.chipActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.chipText, swing?.number === item.number && styles.chipTextActive]}>
-                Stroke {item.number}
-              </Text>
-            </Pressable>
+              selected={swing?.number === item.number}
+              tone="caution"
+            />
           ))}
         </ScrollView>
       )}
@@ -251,7 +242,7 @@ const styles = StyleSheet.create({
   },
   frame: {
     width: '100%',
-    backgroundColor: '#000000',
+    backgroundColor: colors.videoBackground,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.lg,
@@ -272,7 +263,7 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(7, 18, 13, 0.6)',
+    backgroundColor: colors.overlay,
   },
   badge: {
     position: 'absolute',
@@ -281,7 +272,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(7, 18, 13, 0.75)',
+    backgroundColor: colors.overlay,
   },
   badgeContact: {
     backgroundColor: colors.caution,
@@ -344,56 +335,10 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
     flex: 1,
-    fontVariant: ['tabular-nums'],
-  },
-  speeds: {
-    flexDirection: 'row',
-    backgroundColor: colors.surfaceRaised,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    padding: 2,
-  },
-  speed: {
-    minWidth: 40,
-    minHeight: 36,
-    paddingHorizontal: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-  },
-  speedSelected: {
-    backgroundColor: colors.accent,
-  },
-  speedText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  speedTextSelected: {
-    color: colors.onAccent,
+    ...tabularNumbers,
   },
   chips: {
     gap: spacing.sm,
-  },
-  chip: {
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    borderColor: colors.border,
-    borderWidth: 1,
-    backgroundColor: colors.surface,
-  },
-  chipActive: {
-    borderColor: colors.caution,
-    backgroundColor: colors.cautionSoft,
-  },
-  chipText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  chipTextActive: {
-    color: colors.caution,
   },
   note: {
     ...typography.caption,
