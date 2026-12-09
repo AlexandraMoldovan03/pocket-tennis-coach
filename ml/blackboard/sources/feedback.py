@@ -16,6 +16,7 @@ import numpy as np
 
 from stroke_analysis.camera_view import CameraView
 from stroke_analysis.metrics import SwingMetrics
+from stroke_analysis.racket import StrokeRacket
 from stroke_analysis.stroke_check import MIN_HIDDEN_RUN_MS
 from stroke_analysis.swings import RIGHT_WRIST
 
@@ -40,6 +41,12 @@ class FeedbackThresholds:
     # Below this the person fills less of MediaPipe's pose crop than the model
     # expects, so landmarks get coarser.
     min_body_height_px: int = 300
+    # Racket path, in body heights (see stroke_analysis.racket). A topspin
+    # forehand brushes up the ball: the tip ends far above its lowest point.
+    flat_path_rise_bh: float = 0.5  # median rise below this = fairly flat path
+    # Below 0 the tip never dropped below the hand before contact.
+    no_racket_drop_bh: float = 0.0
+    min_racket_strokes: int = 2
 
 
 def _values(metrics: list[SwingMetrics], attribute: str) -> list[tuple[int, float]]:
@@ -68,7 +75,7 @@ def _strokes_label(numbers: list[int]) -> str:
 
 class FeedbackGenerator(KnowledgeSource):
     name = "FeedbackGenerator"
-    requires = frozenset({"metrics", "video_metadata", "pose_frames", "camera_view", "stroke_checks"})
+    requires = frozenset({"metrics", "video_metadata", "pose_frames", "camera_view", "stroke_checks", "racket"})
     produces = frozenset({"feedback"})
 
     def __init__(self, thresholds: FeedbackThresholds | None = None) -> None:
@@ -78,6 +85,7 @@ class FeedbackGenerator(KnowledgeSource):
         assert board.metrics is not None
         items: list[FeedbackItem] = []
         items += self._technique(board.metrics)
+        items += self._racket_path(board)
         items += self._consistency(board.metrics)
         items += self._data_quality(board)
         items += self._recording_setup(board)
@@ -158,6 +166,73 @@ class FeedbackGenerator(KnowledgeSource):
                 evidence={"metric": "elbow_angle_at_impact_deg", **summary},
                 basis="heuristic_threshold",
             ))
+        return items
+
+    def _racket_values(self, board: Blackboard, attribute: str) -> list[tuple[int, float]]:
+        """One racket value per stroke, leaving out strokes whose wrist was
+        hidden before contact: their contact (and so the window) may be wrong."""
+        hidden = {c.number for c in board.stroke_checks or [] if c.status == "wrist_hidden"}
+        racket: list[StrokeRacket] = board.racket or []
+        return [(r.number, float(getattr(r, attribute))) for r in racket
+                if r.number not in hidden and getattr(r, attribute) is not None]
+
+    def _racket_path(self, board: Blackboard) -> list[FeedbackItem]:
+        t = self.thresholds
+        items: list[FeedbackItem] = []
+        caveat = ("The racket is found by a general object detector and measured in the image, "
+                  "so treat this as indicative.")
+
+        rise = self._racket_values(board, "rise_bh")
+        if len(rise) >= t.min_racket_strokes:
+            summary = _summary([(n, v * 100) for n, v in rise])
+            evidence = {"metric": "racket_rise_percent_body_height", **summary,
+                        "threshold_percent": round(t.flat_path_rise_bh * 100)}
+            if summary["median"] < t.flat_path_rise_bh * 100:
+                items.append(FeedbackItem(
+                    id="swing_path_flat",
+                    category="technique",
+                    title="Fairly flat swing path",
+                    message=(
+                        f"After contact your racket tip rises a median {summary['median']:.0f}% of your "
+                        f"height above its lowest point. Swinging more from low to high brushes up the "
+                        f"back of the ball, which adds topspin and margin over the net. {caveat}"
+                    ),
+                    evidence=evidence,
+                    basis="heuristic_threshold",
+                ))
+            else:
+                items.append(FeedbackItem(
+                    id="swing_path_low_to_high",
+                    category="technique",
+                    title="Low-to-high swing path",
+                    message=(
+                        f"After contact your racket tip rises a median {summary['median']:.0f}% of your "
+                        f"height above its lowest point, a clear low-to-high path that supports topspin. "
+                        f"{caveat}"
+                    ),
+                    evidence=evidence,
+                    basis="heuristic_threshold",
+                ))
+
+        drop = self._racket_values(board, "tip_drop_bh")
+        if len(drop) >= t.min_racket_strokes:
+            summary = _summary([(n, v * 100) for n, v in drop])
+            if summary["median"] < t.no_racket_drop_bh * 100:
+                above = [n for n, v in drop if v < t.no_racket_drop_bh]
+                items.append(FeedbackItem(
+                    id="racket_drop_missing",
+                    category="technique",
+                    title="Racket tip stays above your hand",
+                    message=(
+                        f"Before contact the racket tip stayed above your hand on {_strokes_label(above)}. "
+                        f"Letting the tip drop below the hand before swinging up makes a low-to-high path "
+                        f"easier. {caveat}"
+                    ),
+                    evidence={"metric": "racket_tip_drop_percent_body_height", **summary,
+                              "strokes_tip_above_hand": above,
+                              "threshold_percent": round(t.no_racket_drop_bh * 100)},
+                    basis="heuristic_threshold",
+                ))
         return items
 
     def _consistency(self, metrics: list[SwingMetrics]) -> list[FeedbackItem]:

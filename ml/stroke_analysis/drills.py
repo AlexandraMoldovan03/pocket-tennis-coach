@@ -76,6 +76,31 @@ _CATALOGUE: dict[str, Drill] = {
         cue="Same arm, every ball.",
         check="Film again: the spread of elbow angles at impact should fall below 15°.",
     ),
+    "swing_path_flat": Drill(
+        title="Brush up the back of the ball",
+        purpose="Swinging from below the ball to above it gives topspin, so the ball clears the net higher and still lands in.",
+        steps=(
+            "Start your forward swing with the racket head below the height of the ball.",
+            "Shadow-swing so the racket brushes upward and finishes above your opposite shoulder.",
+            "Drop-feed balls and aim to send each one clearly higher over the net than a flat shot.",
+            "Check your finish: the racket should end high, near the opposite shoulder or above.",
+        ),
+        dose="10 shadow swings, then 3 sets of 10 drop-feed balls.",
+        cue="Low to high, finish by the ear.",
+        check="Film again: the median racket tip rise should reach 50% of your height.",
+    ),
+    "racket_drop_missing": Drill(
+        title="Drop the racket head before swinging up",
+        purpose="When the tip drops below the hand first, the racket is already low enough to swing up through the ball.",
+        steps=(
+            "From your prepared position, let the racket head fall so the tip points towards the ground behind you.",
+            "Pause there for a second and feel the tip below your hand.",
+            "Swing up from that low point, slowly at first, then with drop-fed balls.",
+        ),
+        dose="10 slow swings with a pause, then 2 sets of 10 drop-feed balls.",
+        cue="Drop, then swing up.",
+        check="Film again: the racket tip should be below your hand before contact (racket tip below hand above 0%).",
+    ),
     "speed_consistency": Drill(
         title="Same speed, ten in a row",
         purpose="A swing that varies in speed varies in depth; a fixed effort level builds a repeatable rhythm.",

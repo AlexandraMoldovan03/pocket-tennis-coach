@@ -14,7 +14,7 @@ export const GROUP_TITLES: Record<FeedbackGroup, string> = {
   observation: 'Other observations',
 };
 
-const STRENGTH_IDS = new Set(['knee_bend_present']);
+const STRENGTH_IDS = new Set(['knee_bend_present', 'swing_path_low_to_high']);
 const NEUTRAL_IDS = new Set(['contact_arm_style']);
 
 function numberOf(value: unknown): number | null {
@@ -67,6 +67,8 @@ const METRIC_LABELS: Record<string, { label: string; unit: string }> = {
   max_shoulder_hip_separation_deg: { label: 'Max shoulder–hip sep.', unit: '°' },
   shoulder_hip_separation_at_impact_deg: { label: 'Shoulder–hip sep.', unit: '°' },
   peak_wrist_speed_mps_est: { label: 'Peak wrist speed', unit: ' m/s' },
+  racket_rise_percent_body_height: { label: 'Racket tip rise', unit: '% ht' },
+  racket_tip_drop_percent_body_height: { label: 'Racket tip below hand', unit: '% ht' },
 };
 
 export type EvidenceRow = { label: string; value: string };
@@ -135,6 +137,15 @@ export function evidenceRows(evidence: Record<string, unknown>): EvidenceRow[] {
   }
   if (Array.isArray(evidence.strokes) && evidence.strokes.length > 0) {
     rows.push({ label: 'Based on', value: `${evidence.strokes.length} strokes` });
+  }
+
+  const tipAbove = evidence.strokes_tip_above_hand;
+  if (Array.isArray(tipAbove) && tipAbove.length > 0) {
+    rows.push({ label: 'Tip above hand', value: tipAbove.map((n) => `#${n}`).join(', ') });
+  }
+  const percentThreshold = numberOf(evidence.threshold_percent);
+  if (percentThreshold !== null) {
+    rows.push({ label: 'Threshold used', value: `${percentThreshold}% ht` });
   }
 
   const threshold =
