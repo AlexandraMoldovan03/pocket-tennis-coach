@@ -138,6 +138,7 @@ export default function App() {
       return (
         <ResultsScreen
           result={analysis}
+          videoUri={resultsOrigin === 'videoSetup' ? (video?.uri ?? null) : null}
           onBack={() => setScreen(resultsOrigin === 'history' ? 'history' : 'videoSetup')}
           onNewVideo={selectVideo}
           onCompareWithReference={() => setScreen('referencePicker')}

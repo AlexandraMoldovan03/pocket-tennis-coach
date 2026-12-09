@@ -32,6 +32,7 @@ from pose_pipeline.video_io import SUPPORTED_EXTENSIONS
 from sessions import FrameStore, SessionStore, StoredSession, compare_results, reference_warnings
 from stroke_analysis.camera_view import CameraView
 from stroke_analysis.curves import StrokeCurve
+from stroke_analysis.pose_track import build_pose_track
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,12 @@ class StrokeCheckResult(BaseModel):
     longest_hidden_ms: float
 
 
+class PoseTrackResult(BaseModel):
+    landmarks: list[int]
+    t_ms: list[float]
+    points: list[list[float | None]]
+
+
 class AnalysisResponse(BaseModel):
     stroke_type: StrokeType
     video: VideoInfo
@@ -154,6 +161,9 @@ class AnalysisResponse(BaseModel):
     racket: list[StrokeRacketResult] = []
     # Added with stroke checks; empty for older sessions.
     stroke_checks: list[StrokeCheckResult] = []
+    # The skeleton for the video overlay. Only in the fresh analysis response:
+    # the video stays on the phone, so history sessions have nothing to draw on.
+    pose_track: PoseTrackResult | None = None
 
 
 class SessionSummary(BaseModel):
@@ -366,8 +376,10 @@ def create_analysis(
         key_frames=[StrokeKeyFramesResult(**item.to_dict()) for item in board.key_frames or []],
         racket=[StrokeRacketResult(**item.to_dict()) for item in board.racket or []],
         stroke_checks=[StrokeCheckResult(**item.to_dict()) for item in board.stroke_checks or []],
+        pose_track=PoseTrackResult(**build_pose_track(board.pose_frames).to_dict())
+        if board.pose_frames is not None else None,
     )
-    stored = response.model_dump(exclude={"session_id", "created_at", "reference_label"})
+    stored = response.model_dump(exclude={"session_id", "created_at", "reference_label", "pose_track"})
     # Curves are kept for reference comparisons but not sent to the app.
     stored["stroke_curves"] = [curve.to_dict() for curve in board.stroke_curves or []]
     try:

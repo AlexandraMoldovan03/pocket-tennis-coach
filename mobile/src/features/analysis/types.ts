@@ -112,4 +112,16 @@ export type AnalysisResult = {
   racket: StrokeRacket[];
   // Empty for results saved before stroke checks existed.
   strokeChecks: StrokeCheck[];
+  // Only on a fresh analysis: history sessions have no video to draw it on.
+  poseTrack: PoseTrack | null;
+};
+
+// The raw 2D skeleton MediaPipe found in each sampled frame. Coordinates are
+// fractions of the decoded frame's width / height.
+export type PoseTrack = {
+  // MediaPipe landmark ids, in the order of each frame's points.
+  landmarks: number[];
+  tMs: number[];
+  // One row per frame: x0, y0, x1, y1, …; null where the point was not visible.
+  points: (number | null)[][];
 };

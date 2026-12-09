@@ -9,6 +9,7 @@ import type {
   FeedbackItem,
   KeyMoment,
   KeyMomentKind,
+  PoseTrack,
   StrokeKeyFrames,
   StrokeCheck,
   StrokeCheckStatus,
@@ -66,6 +67,7 @@ export type ApiResponse = {
   key_frames?: unknown;
   racket?: unknown;
   stroke_checks?: unknown;
+  pose_track?: unknown;
 };
 
 const FEEDBACK_BASES: readonly FeedbackBasis[] = ['within_session', 'heuristic_threshold', 'measurement_quality'];
@@ -207,6 +209,32 @@ function toStrokeChecks(raw: unknown): StrokeCheck[] {
   });
 }
 
+function isCoordinate(value: unknown): value is number | null {
+  return value === null || typeof value === 'number';
+}
+
+// Optional: a malformed track means no overlay, not a failed result.
+function toPoseTrack(raw: unknown): PoseTrack | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const track = raw as Record<string, unknown>;
+  const { landmarks, t_ms: tMs, points } = track;
+  if (!Array.isArray(landmarks) || !Array.isArray(tMs) || !Array.isArray(points)) {
+    return null;
+  }
+  const width = landmarks.length * 2;
+  const valid =
+    landmarks.every((id) => typeof id === 'number') &&
+    tMs.every((t) => typeof t === 'number') &&
+    points.length === tMs.length &&
+    points.every((row) => Array.isArray(row) && row.length === width && row.every(isCoordinate));
+  if (!valid || tMs.length === 0) {
+    return null;
+  }
+  return { landmarks: landmarks as number[], tMs: tMs as number[], points: points as (number | null)[][] };
+}
+
 function toSwing(swing: ApiSwing): SwingResult {
   return {
     number: swing.number,
@@ -242,6 +270,7 @@ export function toResult(response: ApiResponse): AnalysisResult {
     keyFrames: toKeyFrames(response.key_frames),
     racket: toRacket(response.racket),
     strokeChecks: toStrokeChecks(response.stroke_checks),
+    poseTrack: toPoseTrack(response.pose_track),
   };
 }
 

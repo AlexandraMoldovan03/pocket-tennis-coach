@@ -6,6 +6,7 @@ import { CameraViewCard } from '../components/CameraViewCard';
 import { FeedbackSection } from '../components/FeedbackSection';
 import { ReferenceCard } from '../components/ReferenceCard';
 import { SecondaryButton } from '../components/SecondaryButton';
+import { SkeletonPlayer } from '../components/SkeletonPlayer';
 import { StatTile } from '../components/StatTile';
 import { SwingCard } from '../components/SwingCard';
 import type { AnalysisResult } from '../features/analysis/types';
@@ -15,6 +16,8 @@ import { typography } from '../theme/typography';
 
 type ResultsScreenProps = {
   result: AnalysisResult;
+  // The analysed video on this device; null for sessions opened from the history.
+  videoUri: string | null;
   onBack: () => void;
   onNewVideo: () => void;
   // Opens the reference picker for this saved session.
@@ -28,6 +31,7 @@ const STROKE_LABELS = { forehand: 'Forehand', backhand: 'Backhand', serve: 'Serv
 
 export function ResultsScreen({
   result,
+  videoUri,
   onBack,
   onNewVideo,
   onCompareWithReference,
@@ -69,6 +73,20 @@ export function ResultsScreen({
         <StatTile label="Pose found" value={posePercent.toString()} unit="%" />
         <StatTile label="Avg wrist speed" value={averageSpeed?.toFixed(1) ?? null} unit="m/s" />
       </View>
+
+      {videoUri && result.poseTrack && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Replay</Text>
+          <SkeletonPlayer
+            uri={videoUri}
+            track={result.poseTrack}
+            swings={swings}
+            videoWidth={video.width}
+            videoHeight={video.height}
+            durationMs={video.durationMs}
+          />
+        </View>
+      )}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Feedback</Text>
