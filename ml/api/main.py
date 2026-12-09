@@ -32,6 +32,7 @@ from pose_pipeline.video_io import SUPPORTED_EXTENSIONS
 from sessions import FrameStore, SessionStore, StoredSession, compare_results, reference_warnings
 from stroke_analysis.camera_view import CameraView
 from stroke_analysis.curves import StrokeCurve
+from stroke_analysis.drills import drill_for
 from stroke_analysis.pose_track import build_pose_track
 
 logger = logging.getLogger(__name__)
@@ -81,6 +82,15 @@ class SwingResult(BaseModel):
     max_shoulder_hip_separation_deg: float | None
 
 
+class DrillResult(BaseModel):
+    title: str
+    purpose: str
+    steps: list[str]
+    dose: str
+    cue: str
+    check: str
+
+
 class FeedbackResult(BaseModel):
     id: str
     category: str
@@ -88,6 +98,18 @@ class FeedbackResult(BaseModel):
     message: str
     evidence: dict[str, Any]
     basis: str
+    # A practice drill for improvement items. Picked when the result is sent
+    # and never stored, so old sessions show the current catalogue too.
+    drill: DrillResult | None = None
+
+
+def _feedback_results(items: list[dict[str, Any]]) -> list[FeedbackResult]:
+    results = []
+    for item in items:
+        fields = {key: value for key, value in item.items() if key != "drill"}
+        drill = drill_for(fields["id"], fields.get("evidence") or {})
+        results.append(FeedbackResult(**fields, drill=None if drill is None else DrillResult(**drill.to_dict())))
+    return results
 
 
 class CameraViewResult(BaseModel):
@@ -371,7 +393,7 @@ def create_analysis(
             for m in board.metrics
         ],
         processing_ms=round((time.perf_counter() - started) * 1000, 0),
-        feedback=[FeedbackResult(**asdict(item)) for item in board.feedback],
+        feedback=_feedback_results([asdict(item) for item in board.feedback]),
         camera_view=_camera_view_result(board.camera_view),
         key_frames=[StrokeKeyFramesResult(**item.to_dict()) for item in board.key_frames or []],
         racket=[StrokeRacketResult(**item.to_dict()) for item in board.racket or []],
@@ -379,7 +401,10 @@ def create_analysis(
         pose_track=PoseTrackResult(**build_pose_track(board.pose_frames).to_dict())
         if board.pose_frames is not None else None,
     )
-    stored = response.model_dump(exclude={"session_id", "created_at", "reference_label", "pose_track"})
+    stored = response.model_dump(exclude={
+        "session_id": True, "created_at": True, "reference_label": True, "pose_track": True,
+        "feedback": {"__all__": {"drill"}},
+    })
     # Curves are kept for reference comparisons but not sent to the app.
     stored["stroke_curves"] = [curve.to_dict() for curve in board.stroke_curves or []]
     try:
@@ -430,7 +455,8 @@ def get_session(session_id: str, store: SessionStore = Depends(get_store)) -> An
     session = _get_session(store, session_id)
     # The stored values for these keys (if any) are replaced by the store's own.
     return AnalysisResponse(**{**session.result, "session_id": session.id, "created_at": session.created_at,
-                               "reference_label": session.reference_label})
+                               "reference_label": session.reference_label,
+                               "feedback": _feedback_results(session.result.get("feedback") or [])})
 
 
 @app.put("/sessions/{session_id}/reference", response_model=SessionSummary)

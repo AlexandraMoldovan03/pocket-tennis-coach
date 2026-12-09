@@ -27,6 +27,19 @@ export type FeedbackItem = {
   message: string;
   evidence: Record<string, unknown>;
   basis: FeedbackBasis;
+  // A suggested practice drill; null for strengths and recording notes.
+  drill: Drill | null;
+};
+
+// A coaching drill from the server's catalogue. Not validated by the app;
+// `check` names the measurement that should change if it helps.
+export type Drill = {
+  title: string;
+  purpose: string;
+  steps: string[];
+  dose: string;
+  cue: string;
+  check: string;
 };
 
 export type CameraViewKind = 'front' | 'front_oblique' | 'side' | 'back_oblique' | 'back' | 'unknown';

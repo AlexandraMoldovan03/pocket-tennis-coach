@@ -5,6 +5,7 @@ import { isCameraViewKind } from './cameraViewPresentation';
 import type {
   AnalysisResult,
   CameraView,
+  Drill,
   FeedbackBasis,
   FeedbackItem,
   KeyMoment,
@@ -72,6 +73,27 @@ export type ApiResponse = {
 
 const FEEDBACK_BASES: readonly FeedbackBasis[] = ['within_session', 'heuristic_threshold', 'measurement_quality'];
 
+// A drill missing any text field is dropped rather than shown half-empty.
+function toDrill(raw: unknown): Drill | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const drill = raw as Record<string, unknown>;
+  const texts = [drill.title, drill.purpose, drill.dose, drill.cue, drill.check];
+  if (!texts.every((value) => typeof value === 'string') || !Array.isArray(drill.steps) ||
+      !drill.steps.every((step) => typeof step === 'string') || drill.steps.length === 0) {
+    return null;
+  }
+  return {
+    title: drill.title as string,
+    purpose: drill.purpose as string,
+    steps: drill.steps as string[],
+    dose: drill.dose as string,
+    cue: drill.cue as string,
+    check: drill.check as string,
+  };
+}
+
 // Feedback is optional and newer than the rest of the contract, so malformed
 // entries are dropped instead of failing the whole result.
 function toFeedback(raw: unknown): FeedbackItem[] {
@@ -97,6 +119,7 @@ function toFeedback(raw: unknown): FeedbackItem[] {
         ? (item.evidence as Record<string, unknown>)
         : {},
       basis,
+      drill: toDrill(item.drill),
     }];
   });
 }

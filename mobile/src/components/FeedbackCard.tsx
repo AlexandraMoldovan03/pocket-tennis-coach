@@ -7,6 +7,7 @@ import type { FeedbackItem } from '../features/analysis/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
+import { DrillPanel } from './DrillPanel';
 
 type FeedbackCardProps = {
   item: FeedbackItem;
@@ -51,6 +52,8 @@ function FeedbackCardComponent({ item, group }: FeedbackCardProps) {
       </View>
 
       <Text style={styles.message}>{item.message}</Text>
+
+      {item.drill && <DrillPanel drill={item.drill} />}
 
       {rows.length > 0 && (
         <>
