@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
@@ -11,7 +12,8 @@ import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
 type HistoryScreenProps = {
-  onBack: () => void;
+  // Omitted when History is a tab, which has nothing to go back to.
+  onBack?: () => void;
   onOpenSession: (id: string) => void;
   onCompare: (firstId: string, secondId: string) => void;
   // Set when opening a saved session failed.
@@ -28,9 +30,15 @@ export function HistoryScreen({ onBack, onOpenSession, onCompare, errorMessage }
   const [isSelecting, setIsSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
+  const hasLoaded = useRef(false);
+
+  // The first load shows the spinner; later refreshes keep the list on screen.
   const load = useCallback(async () => {
-    setState({ status: 'loading' });
+    if (!hasLoaded.current) {
+      setState({ status: 'loading' });
+    }
     const result = await listSessions();
+    hasLoaded.current = result.status === 'success';
     setState(
       result.status === 'success'
         ? { status: 'ready', sessions: result.data }
@@ -38,9 +46,12 @@ export function HistoryScreen({ onBack, onOpenSession, onCompare, errorMessage }
     );
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Tabs stay mounted, so reload each time History is shown to include new analyses.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   const handleRowPress = useCallback(
     (id: string) => {
@@ -67,7 +78,7 @@ export function HistoryScreen({ onBack, onOpenSession, onCompare, errorMessage }
   const header = (
     <View style={styles.header}>
       <View style={styles.topBar}>
-        <BackButton onPress={onBack} accessibilityLabel="Back to home" />
+        {onBack ? <BackButton onPress={onBack} accessibilityLabel="Back to home" /> : <View />}
         {canCompare && (
           <Pressable accessibilityRole="button" onPress={toggleSelecting} hitSlop={spacing.sm}>
             <Text style={styles.selectToggle}>{isSelecting ? 'Cancel' : 'Compare'}</Text>

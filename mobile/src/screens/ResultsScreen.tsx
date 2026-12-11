@@ -4,7 +4,6 @@ import { BackButton } from '../components/BackButton';
 import { CameraViewCard } from '../components/CameraViewCard';
 import { FeedbackSection } from '../components/FeedbackSection';
 import { ReferenceCard } from '../components/ReferenceCard';
-import { SkeletonPlayer } from '../components/SkeletonPlayer';
 import { StatTile } from '../components/StatTile';
 import { SwingCard } from '../components/SwingCard';
 import { Button, EmptyState, Section } from '../components/ui';
@@ -15,8 +14,9 @@ import { typography } from '../theme/typography';
 
 type ResultsScreenProps = {
   result: AnalysisResult;
-  // The analysed video on this device; null for sessions opened from the history.
-  videoUri: string | null;
+  // Opens the full-screen replay; null when there is nothing to replay (saved
+  // sessions keep neither the video nor the pose track).
+  onOpenReplay: (() => void) | null;
   onBack: () => void;
   onNewVideo: () => void;
   // Opens the reference picker for this saved session.
@@ -30,7 +30,7 @@ const STROKE_LABELS = { forehand: 'Forehand', backhand: 'Backhand', serve: 'Serv
 
 export function ResultsScreen({
   result,
-  videoUri,
+  onOpenReplay,
   onBack,
   onNewVideo,
   onCompareWithReference,
@@ -54,7 +54,7 @@ export function ResultsScreen({
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
     >
-      <BackButton onPress={onBack} accessibilityLabel="Back to video setup" />
+      <BackButton onPress={onBack} accessibilityLabel="Back" />
 
       <View style={styles.hero}>
         <Text style={styles.eyebrow}>{STROKE_LABELS[result.strokeType]} analysis</Text>
@@ -73,16 +73,9 @@ export function ResultsScreen({
         <StatTile label="Avg wrist speed" value={averageSpeed?.toFixed(1) ?? null} unit="m/s" />
       </View>
 
-      {videoUri && result.poseTrack && (
-        <Section title="Replay">
-          <SkeletonPlayer
-            uri={videoUri}
-            track={result.poseTrack}
-            swings={swings}
-            videoWidth={video.width}
-            videoHeight={video.height}
-            durationMs={video.durationMs}
-          />
+      {onOpenReplay && (
+        <Section title="Replay" footer="Your clip with the detected skeleton, at full or slow speed, stroke by stroke.">
+          <Button variant="secondary" label="Watch Replay" icon="play-circle" onPress={onOpenReplay} />
         </Section>
       )}
 

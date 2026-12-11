@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader } from '../components/AppHeader';
@@ -13,30 +14,32 @@ import { typography } from '../theme/typography';
 type HomeScreenProps = {
   onAnalyzePress: () => void;
   onHistoryPress: () => void;
-  errorMessage: string | null;
+  onSettingsPress: () => void;
 };
 
-export function HomeScreen({ onAnalyzePress, onHistoryPress, errorMessage }: HomeScreenProps) {
+export function HomeScreen({ onAnalyzePress, onHistoryPress, onSettingsPress }: HomeScreenProps) {
   const [progress, setProgress] = useState<ProgressState>({ status: 'loading' });
 
   // Reloaded every time Home is shown, so a new analysis appears right away.
-  useEffect(() => {
-    let isActive = true;
-    listSessions().then((result) => {
-      if (isActive) {
-        setProgress(
-          result.status === 'success' ? { status: 'ready', sessions: result.data } : { status: 'unavailable' },
-        );
-      }
-    });
-    return () => {
-      isActive = false;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+      listSessions().then((result) => {
+        if (isActive) {
+          setProgress(
+            result.status === 'success' ? { status: 'ready', sessions: result.data } : { status: 'unavailable' },
+          );
+        }
+      });
+      return () => {
+        isActive = false;
+      };
+    }, []),
+  );
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <AppHeader />
+      <AppHeader onSettingsPress={onSettingsPress} />
 
       <View style={styles.hero}>
         <Text style={styles.eyebrow}>Forehand technique</Text>
@@ -53,11 +56,6 @@ export function HomeScreen({ onAnalyzePress, onHistoryPress, errorMessage }: Hom
 
       <View style={styles.action}>
         <Button label="Analyze My Stroke" icon="arrow-right" onPress={onAnalyzePress} />
-        {errorMessage && (
-          <Text style={styles.notice} accessibilityRole="alert">
-            {errorMessage}
-          </Text>
-        )}
       </View>
 
       <Section title="Your progress">
@@ -95,10 +93,5 @@ const styles = StyleSheet.create({
   },
   action: {
     gap: spacing.md,
-  },
-  notice: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    textAlign: 'center',
   },
 });

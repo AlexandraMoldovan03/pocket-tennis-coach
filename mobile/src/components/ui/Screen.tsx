@@ -13,7 +13,7 @@ type ScreenProps = {
 };
 
 // The standard screen body: consistent side insets, top spacing and gap between
-// blocks. The safe area itself is provided once by App.tsx.
+// blocks. The safe area is provided by each route (src/navigation/RouteFrame).
 export function Screen({ children, scroll = true, contentStyle, scrollProps }: ScreenProps) {
   if (!scroll) {
     return <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>;

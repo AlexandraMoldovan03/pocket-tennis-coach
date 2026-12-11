@@ -8,6 +8,7 @@ export { ListGroup } from './ListGroup';
 export { ListRow } from './ListRow';
 export { LoadingState } from './LoadingState';
 export { Screen } from './Screen';
+export { ProgressBar } from './ProgressBar';
 export { Section } from './Section';
 export { SegmentedControl, type SegmentOption } from './SegmentedControl';
 export { Sheet } from './Sheet';

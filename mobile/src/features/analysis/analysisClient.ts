@@ -20,6 +20,13 @@ import type {
 
 const API_PORT = 8000;
 
+// Upload progress comes from the phone's network stack, when it reports any: in
+// Expo Go the dev-tools network inspector intercepts requests and no upload events
+// arrive. The server does not report its processing steps, so that stage has no percentage.
+export type AnalyzeProgress =
+  | { stage: 'uploading'; sentBytes: number; totalBytes: number | null }
+  | { stage: 'processing' };
+
 export type AnalyzeVideoResult =
   | { status: 'success'; result: AnalysisResult }
   | { status: 'canceled' }
@@ -311,6 +318,7 @@ export async function analyzeVideo(
   video: LocalVideo,
   strokeType: StrokeType,
   signal: AbortSignal,
+  onProgress?: (progress: AnalyzeProgress) => void,
 ): Promise<AnalyzeVideoResult> {
   const apiUrl = getApiUrl();
   if (!apiUrl) {
@@ -362,6 +370,18 @@ export async function analyzeVideo(
       });
     };
     request.onabort = () => finish({ status: 'canceled' });
+    if (onProgress) {
+      request.upload.onprogress = (event) => {
+        const total = event.lengthComputable && event.total > 0 ? event.total : null;
+        if (total !== null && event.loaded >= total) {
+          // Everything is sent; the server is now analysing.
+          onProgress({ stage: 'processing' });
+        } else {
+          onProgress({ stage: 'uploading', sentBytes: event.loaded, totalBytes: total });
+        }
+      };
+      request.upload.onload = () => onProgress({ stage: 'processing' });
+    }
 
     signal.addEventListener('abort', handleAbort);
     request.open('POST', `${apiUrl}/analyses`);
