@@ -1,12 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { formatBodyFraction } from '../features/analysis/racketFormat';
+import { MEASUREMENTS, formatMeasurement, unitText } from '../features/analysis/measurements';
 import { STROKE_CHECK_PRESENTATION } from '../features/analysis/strokeCheckPresentation';
 import type { StrokeCheck, StrokeRacket, SwingResult } from '../features/analysis/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { tabularNumbers, typography } from '../theme/typography';
-import { StatTile } from './StatTile';
 import { StatusBadge } from './ui';
 
 type SwingCardProps = {
@@ -17,6 +16,19 @@ type SwingCardProps = {
   check?: StrokeCheck | null;
 };
 
+// Short labels for the compact grid; the Measurements view explains each one.
+const SHORT_LABELS: Record<string, string> = {
+  peak_wrist_speed: 'Wrist speed',
+  elbow_at_impact: 'Elbow',
+  min_knee_angle: 'Min knee',
+  shoulder_hip_at_impact: 'Sep. at impact',
+  max_shoulder_hip: 'Max separation',
+  forward_swing: 'Forward swing',
+  follow_through: 'Follow-through',
+  racket_tip_drop: 'Tip below wrist',
+  racket_rise: 'Racket rise',
+};
+
 function formatTimestamp(ms: number): string {
   const totalSeconds = ms / 1000;
   const minutes = Math.floor(totalSeconds / 60);
@@ -24,40 +36,46 @@ function formatTimestamp(ms: number): string {
   return `${minutes}:${seconds}`;
 }
 
-function formatDegrees(value: number | null): string | null {
-  return value === null ? null : Math.round(value).toString();
-}
-
+// One detected stroke: when it happened, whether its racket path was confirmed,
+// and every measurement the server returned for it (N/A where it was missing).
 export function SwingCard({ swing, racket, check }: SwingCardProps) {
   const badge =
     check && (check.status === 'confirmed' || check.status === 'wrist_hidden')
       ? STROKE_CHECK_PRESENTATION[check.status]
       : null;
+  const definitions = MEASUREMENTS.filter((definition) => racket || definition.group !== 'racket');
+
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.title}>Swing {swing.number}</Text>
-        <Text style={styles.time}>Impact at {formatTimestamp(swing.impactMs)}</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Stroke {swing.number}
+        </Text>
+        <Text style={styles.time}>Contact at {formatTimestamp(swing.impactMs)}</Text>
       </View>
       {badge ? <StatusBadge label={badge.label} icon={badge.icon} tone={badge.tone} /> : null}
-      <View style={styles.row}>
-        <StatTile label="Elbow at impact" value={formatDegrees(swing.elbowAngleAtImpactDeg)} unit="°" />
-        <StatTile label="Min knee angle" value={formatDegrees(swing.minRightKneeAngleDeg)} unit="°" />
+      <View style={styles.grid}>
+        {definitions.map((definition) => {
+          const text = formatMeasurement(definition.read(swing, racket ?? null), definition);
+          const unit = unitText(definition.unit);
+          return (
+            <View
+              key={definition.id}
+              style={styles.cell}
+              accessible
+              accessibilityLabel={`${definition.label}: ${text === null ? 'not available' : `${text}${unit}`}`}
+            >
+              <Text style={styles.cellLabel} numberOfLines={1}>
+                {SHORT_LABELS[definition.id] ?? definition.label}
+              </Text>
+              <Text style={[styles.cellValue, text === null && styles.missing]} numberOfLines={1}>
+                {text ?? 'N/A'}
+                {text !== null && <Text style={definition.unit === '°' ? undefined : styles.unit}>{unit}</Text>}
+              </Text>
+            </View>
+          );
+        })}
       </View>
-      <View style={styles.row}>
-        <StatTile
-          label="Shoulder–hip sep."
-          value={formatDegrees(swing.shoulderHipSeparationAtImpactDeg)}
-          unit="°"
-        />
-        <StatTile label="Peak wrist speed" value={swing.peakWristSpeedMpsEst.toFixed(1)} unit="m/s" />
-      </View>
-      {racket ? (
-        <View style={styles.row}>
-          <StatTile label="Racket tip below wrist" value={formatBodyFraction(racket.tipDropFraction)} unit="% ht" />
-          <StatTile label="Racket rise low → high" value={formatBodyFraction(racket.riseFraction)} unit="% ht" />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -73,10 +91,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    marginBottom: spacing.xs,
   },
   title: {
-    ...typography.label,
+    ...typography.headline,
     color: colors.textPrimary,
   },
   time: {
@@ -84,8 +101,31 @@ const styles = StyleSheet.create({
     ...tabularNumbers,
     color: colors.textSecondary,
   },
-  row: {
+  grid: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    flexWrap: 'wrap',
+    rowGap: spacing.md,
+    marginTop: spacing.xs,
+  },
+  cell: {
+    width: '33.33%',
+    paddingRight: spacing.sm,
+    gap: spacing.xxs,
+  },
+  cellLabel: {
+    ...typography.caption1,
+    color: colors.textTertiary,
+  },
+  cellValue: {
+    ...typography.headline,
+    ...tabularNumbers,
+    color: colors.textPrimary,
+  },
+  missing: {
+    color: colors.textTertiary,
+  },
+  unit: {
+    ...typography.caption1,
+    color: colors.textSecondary,
   },
 });

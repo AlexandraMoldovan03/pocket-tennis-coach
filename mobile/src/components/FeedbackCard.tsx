@@ -2,11 +2,17 @@ import Feather from '@expo/vector-icons/Feather';
 import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BASIS_LABELS, evidenceRows, type FeedbackGroup } from '../features/analysis/feedbackPresentation';
+import {
+  BASIS_LABELS,
+  GROUP_STATUS,
+  evidenceRows,
+  relatedMeasurement,
+  type FeedbackGroup,
+} from '../features/analysis/feedbackPresentation';
 import type { FeedbackItem } from '../features/analysis/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
-import { typography } from '../theme/typography';
+import { tabularNumbers, typography } from '../theme/typography';
 import { DrillPanel } from './DrillPanel';
 import { StatusBadge, type StatusTone } from './ui';
 
@@ -29,6 +35,13 @@ const GROUP_COLORS: Record<FeedbackGroup, string> = {
   observation: colors.textSecondary,
 };
 
+const GROUP_TONES: Record<FeedbackGroup, StatusTone> = {
+  strength: 'strength',
+  improvement: 'improvement',
+  limitation: 'limitation',
+  observation: 'neutral',
+};
+
 const BASIS_STYLES: Record<FeedbackItem['basis'], { tone: StatusTone; icon: keyof typeof Feather.glyphMap }> = {
   within_session: { tone: 'neutral', icon: 'bar-chart-2' },
   heuristic_threshold: { tone: 'caution', icon: 'alert-triangle' },
@@ -39,17 +52,43 @@ function FeedbackCardComponent({ item, group }: FeedbackCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const rows = evidenceRows(item.evidence);
   const basis = BASIS_STYLES[item.basis];
+  const measurement = relatedMeasurement(item);
 
   return (
     <View style={styles.card}>
       <View style={styles.header}>
         <Feather name={GROUP_ICONS[group]} size={20} color={GROUP_COLORS[group]} />
-        <Text style={styles.title}>{item.title}</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          {item.title}
+        </Text>
       </View>
 
-      <StatusBadge label={BASIS_LABELS[item.basis]} icon={basis.icon} tone={basis.tone} />
+      <View style={styles.badges}>
+        <StatusBadge label={GROUP_STATUS[group]} tone={GROUP_TONES[group]} />
+        {/* A recording note's basis says the same as its status. */}
+        {!(group === 'limitation' && item.basis === 'measurement_quality') && (
+          <StatusBadge label={BASIS_LABELS[item.basis]} icon={basis.icon} tone={basis.tone} />
+        )}
+      </View>
 
-      <Text style={styles.message}>{item.message}</Text>
+      {measurement && (
+        <View style={styles.measurement} accessible accessibilityLabel={`${measurement.label}: ${measurement.value}`}>
+          <Text style={styles.measurementLabel}>{measurement.label}</Text>
+          <Text style={styles.measurementValue}>{measurement.value}</Text>
+        </View>
+      )}
+
+      <View style={styles.block}>
+        <Text style={styles.blockLabel}>What the analysis found</Text>
+        <Text style={styles.message}>{item.message}</Text>
+      </View>
+
+      {item.drill && (
+        <View style={styles.block}>
+          <Text style={styles.blockLabel}>Why it matters</Text>
+          <Text style={styles.message}>{item.drill.purpose}</Text>
+        </View>
+      )}
 
       {item.drill && <DrillPanel drill={item.drill} />}
 
@@ -102,6 +141,40 @@ const styles = StyleSheet.create({
     ...typography.label,
     flex: 1,
     color: colors.textPrimary,
+  },
+  badges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  measurement: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+  },
+  measurementLabel: {
+    ...typography.footnote,
+    flexShrink: 1,
+    color: colors.textSecondary,
+  },
+  measurementValue: {
+    ...typography.headline,
+    ...tabularNumbers,
+    color: colors.textPrimary,
+  },
+  block: {
+    gap: spacing.xxs,
+  },
+  blockLabel: {
+    ...typography.caption2,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    color: colors.textTertiary,
   },
   message: {
     ...typography.body,

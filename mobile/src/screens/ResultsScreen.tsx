@@ -1,15 +1,24 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { BackButton } from '../components/BackButton';
 import { CameraViewCard } from '../components/CameraViewCard';
 import { FeedbackSection } from '../components/FeedbackSection';
 import { ReferenceCard } from '../components/ReferenceCard';
+import { DataQualityRow } from '../components/results/DataQualityRow';
+import { MeasurementsSegment } from '../components/results/MeasurementsSegment';
+import { StrokesSegment } from '../components/results/StrokesSegment';
+import { TakeawayList } from '../components/results/TakeawayList';
 import { StatTile } from '../components/StatTile';
-import { SwingCard } from '../components/SwingCard';
-import { Button, EmptyState, Section } from '../components/ui';
+import { Button, Section, SegmentedControl, useReduceMotion, type SegmentOption } from '../components/ui';
+import { pickTakeaways } from '../features/analysis/feedbackPresentation';
 import type { AnalysisResult } from '../features/analysis/types';
+import { formatSessionDate } from '../features/sessions/formatSession';
+import { formatDuration } from '../features/video/formatMetadata';
 import { colors } from '../theme/colors';
-import { spacing } from '../theme/spacing';
+import { motion } from '../theme/motion';
+import { layout, radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
 type ResultsScreenProps = {
@@ -26,6 +35,8 @@ type ResultsScreenProps = {
   onReferenceLabelChange: (label: string | null) => void;
 };
 
+type Segment = 'overview' | 'strokes' | 'measurements';
+
 const STROKE_LABELS = { forehand: 'Forehand', backhand: 'Backhand', serve: 'Serve' } as const;
 
 export function ResultsScreen({
@@ -38,18 +49,60 @@ export function ResultsScreen({
   onReferenceLabelChange,
 }: ResultsScreenProps) {
   const { swings, video } = result;
+  const [segment, setSegment] = useState<Segment>('overview');
+  const reduceMotion = useReduceMotion();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollY = useRef(0);
+  const segmentTop = useRef(0);
+  const fade = useRef(new Animated.Value(1)).current;
+
   // The camera-view note is shown in the camera card rather than in the list.
   const cameraNote = result.feedback.find((item) => item.id === 'camera_view') ?? null;
-  const feedback = result.feedback.filter((item) => item.id !== 'camera_view');
-  const posePercent = video.frames > 0 ? Math.round((video.framesWithPose / video.frames) * 100) : 0;
+  const feedback = useMemo(() => result.feedback.filter((item) => item.id !== 'camera_view'), [result.feedback]);
+  const takeaways = useMemo(() => pickTakeaways(feedback), [feedback]);
+  const posePercent = video.frames > 0 ? Math.round((video.framesWithPose / video.frames) * 100) : null;
   const averageSpeed =
-    swings.length > 0
-      ? swings.reduce((sum, swing) => sum + swing.peakWristSpeedMpsEst, 0) / swings.length
-      : null;
+    swings.length > 0 ? swings.reduce((sum, swing) => sum + swing.peakWristSpeedMpsEst, 0) / swings.length : null;
+  const meta = [
+    result.createdAt ? formatSessionDate(result.createdAt) : null,
+    `${formatDuration(video.durationMs) ?? `${(video.durationMs / 1000).toFixed(1)} s`} clip`,
+    `analysed in ${(result.processingMs / 1000).toFixed(1)} s`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const segments: SegmentOption<Segment>[] = [
+    { value: 'overview', label: 'Overview' },
+    { value: 'strokes', label: 'Strokes', accessibilityLabel: `Strokes, ${swings.length}` },
+    { value: 'measurements', label: 'Measurements' },
+  ];
+
+  function changeSegment(next: Segment) {
+    setSegment(next);
+    // Keep the segment control in view when switching from far down the page.
+    if (scrollY.current > segmentTop.current) {
+      scrollRef.current?.scrollTo({ y: segmentTop.current, animated: !reduceMotion });
+    }
+  }
+
+  // A short fade between segments; none with Reduce Motion.
+  useEffect(() => {
+    if (reduceMotion) {
+      fade.setValue(1);
+      return;
+    }
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: motion.standard, useNativeDriver: true }).start();
+  }, [segment, reduceMotion, fade]);
 
   return (
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={styles.content}
+      onScroll={(event) => {
+        scrollY.current = event.nativeEvent.contentOffset.y;
+      }}
+      scrollEventThrottle={64}
       // The reference name field sits low on the screen; keep it above the keyboard.
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
@@ -61,70 +114,86 @@ export function ResultsScreen({
         <Text style={styles.title} accessibilityRole="header">
           Your results
         </Text>
-        <Text style={styles.description}>
-          Analysed {(video.durationMs / 1000).toFixed(1)} s of video in{' '}
-          {(result.processingMs / 1000).toFixed(1)} s.
-        </Text>
+        <Text style={styles.meta}>{meta}</Text>
       </View>
 
-      <View style={styles.row}>
-        <StatTile label="Swings" value={swings.length.toString()} />
-        <StatTile label="Pose found" value={posePercent.toString()} unit="%" />
-        <StatTile label="Avg wrist speed" value={averageSpeed?.toFixed(1) ?? null} unit="m/s" />
-      </View>
-
-      {onOpenReplay && (
-        <Section title="Replay" footer="Your clip with the detected skeleton, at full or slow speed, stroke by stroke.">
+      <View style={styles.overview}>
+        <View style={styles.row}>
+          <StatTile label="Strokes" value={swings.length.toString()} />
+          <StatTile label="Body detected" value={posePercent?.toString() ?? null} unit="%" />
+          <StatTile label="Avg wrist speed" value={averageSpeed?.toFixed(1) ?? null} unit="m/s" />
+        </View>
+        <DataQualityRow result={result} />
+        {onOpenReplay ? (
           <Button variant="secondary" label="Watch Replay" icon="play-circle" onPress={onOpenReplay} />
-        </Section>
-      )}
-
-      <Section title="Feedback">
-        <FeedbackSection feedback={feedback} />
-      </Section>
-
-      <Section title="Camera setup">
-        <CameraViewCard camera={result.cameraView} note={cameraNote?.message ?? null} />
-      </Section>
-
-      {result.sessionId && (
-        <Section title="Reference">
-          <ReferenceCard
-            key={result.sessionId}
-            sessionId={result.sessionId}
-            initialLabel={result.referenceLabel}
-            onCompare={onCompareWithReference}
-            onLabelChange={onReferenceLabelChange}
-          />
-        </Section>
-      )}
-
-      <Section title="Swings">
-        {result.sessionId && swings.length > 0 && (
-          <Button variant="secondary" label="Compare Strokes Side by Side" icon="layers" onPress={onCompareStrokes} />
-        )}
-        {swings.length === 0 ? (
-          <EmptyState
-            icon="search"
-            message="No swings were detected. Make sure your whole body and racket arm are visible."
-          />
         ) : (
-          swings.map((swing) => (
-            <SwingCard
-              key={swing.number}
-              swing={swing}
-              racket={result.racket.find((item) => item.number === swing.number) ?? null}
-              check={result.strokeChecks.find((item) => item.number === swing.number) ?? null}
-            />
-          ))
+          // Saved sessions keep the measurements but not the clip, so there is
+          // nothing to play: say so instead of showing a broken player.
+          <View style={styles.replayUnavailable} accessible>
+            <Feather name="video-off" size={16} color={colors.textTertiary} />
+            <Text style={styles.replayUnavailableText}>
+              Replay is available only right after an analysis. Saved sessions keep the measurements, not the
+              video or the skeleton.
+            </Text>
+          </View>
         )}
-      </Section>
+      </View>
+
+      <View
+        onLayout={(event) => {
+          segmentTop.current = Math.max(0, event.nativeEvent.layout.y - spacing.sm);
+        }}
+      >
+        <SegmentedControl
+          options={segments}
+          value={segment}
+          onChange={changeSegment}
+          accessibilityLabel="Results view"
+        />
+      </View>
+
+      <Animated.View style={[styles.segment, { opacity: fade }]}>
+        {segment === 'overview' && (
+          <>
+            {takeaways.length > 0 && (
+              <Section
+                title="Key takeaways"
+                footer="From the app's rule-based analysis of your measurements, not from a trained technique-classification model."
+              >
+                <TakeawayList takeaways={takeaways} />
+              </Section>
+            )}
+
+            <Section title="Technical feedback">
+              <FeedbackSection feedback={feedback} />
+            </Section>
+
+            <Section title="Camera setup">
+              <CameraViewCard camera={result.cameraView} note={cameraNote?.message ?? null} />
+            </Section>
+
+            {result.sessionId && (
+              <Section title="Reference">
+                <ReferenceCard
+                  key={result.sessionId}
+                  sessionId={result.sessionId}
+                  initialLabel={result.referenceLabel}
+                  onCompare={onCompareWithReference}
+                  onLabelChange={onReferenceLabelChange}
+                />
+              </Section>
+            )}
+          </>
+        )}
+        {segment === 'strokes' && <StrokesSegment result={result} onCompareStrokes={onCompareStrokes} />}
+        {segment === 'measurements' && <MeasurementsSegment result={result} />}
+      </Animated.View>
 
       <Text style={styles.disclaimer}>
-        Measurements are estimated by MediaPipe from a single 2D video. Impact is approximated as
-        the moment of peak wrist speed; the ball is not tracked. Racket values come from a box detector, in
-        % of body height in the image, so they depend on the camera angle (most reliable from the side). Heuristic recommendations use
-        thresholds that have not yet been validated by a coach.
+        Measurements are estimated by MediaPipe from a single 2D video. Contact is approximated as the moment of peak
+        wrist speed; the ball is not tracked. Racket values come from a box detector, in % of body height in the image,
+        so they depend on the camera angle (most reliable from the side). Feedback comes from fixed rules whose
+        thresholds have not yet been validated by a coach.
       </Text>
 
       <Button variant="secondary" label="Analyze Another Video" icon="video" onPress={onNewVideo} />
@@ -133,33 +202,50 @@ export function ResultsScreen({
 }
 
 const styles = StyleSheet.create({
+  replayUnavailable: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  replayUnavailableText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    flex: 1,
+  },
   content: {
     flexGrow: 1,
     gap: spacing.xl,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: layout.screenPadding,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxxl,
   },
   hero: {
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   eyebrow: {
     ...typography.eyebrow,
     color: colors.accent,
   },
   title: {
-    ...typography.display,
-    fontSize: 32,
-    lineHeight: 38,
+    ...typography.title1,
     color: colors.textPrimary,
   },
-  description: {
-    ...typography.body,
+  meta: {
+    ...typography.footnote,
     color: colors.textSecondary,
+  },
+  overview: {
+    gap: spacing.md,
   },
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  segment: {
+    gap: spacing.xl,
   },
   disclaimer: {
     ...typography.caption,

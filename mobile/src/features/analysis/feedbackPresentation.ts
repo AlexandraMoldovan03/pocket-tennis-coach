@@ -5,7 +5,8 @@ import type { FeedbackBasis, FeedbackItem } from './types';
 
 export type FeedbackGroup = 'strength' | 'improvement' | 'limitation' | 'observation';
 
-export const GROUP_ORDER: FeedbackGroup[] = ['strength', 'improvement', 'limitation', 'observation'];
+// What to work on first, then what is going well, then notes.
+export const GROUP_ORDER: FeedbackGroup[] = ['improvement', 'strength', 'observation', 'limitation'];
 
 export const GROUP_TITLES: Record<FeedbackGroup, string> = {
   strength: 'Strengths',
@@ -166,4 +167,51 @@ export function evidenceRows(evidence: Record<string, unknown>): EvidenceRow[] {
     rows.push({ label: 'Recommended', value: `≥ ${minSide}p` });
   }
   return rows;
+}
+
+// Short status words for a feedback card's badge.
+export const GROUP_STATUS: Record<FeedbackGroup, string> = {
+  strength: 'Strength',
+  improvement: 'To improve',
+  limitation: 'Recording note',
+  observation: 'Observation',
+};
+
+// The 2–3 items worth reading first: areas to improve (those with a drill
+// first), then strengths. Recording notes are shown with data quality instead.
+export function pickTakeaways(items: FeedbackItem[], limit = 3): { item: FeedbackItem; group: FeedbackGroup }[] {
+  const ranked = items
+    .map((item, index) => ({ item, group: groupOf(item), index }))
+    .filter(({ group }) => group === 'improvement' || group === 'strength' || group === 'observation')
+    .sort((a, b) => {
+      const rank = (entry: typeof a) =>
+        entry.group === 'improvement' ? (entry.item.drill ? 0 : 1) : entry.group === 'strength' ? 2 : 3;
+      return rank(a) - rank(b) || a.index - b.index;
+    });
+  return ranked.slice(0, limit).map(({ item, group }) => ({ item, group }));
+}
+
+// The one number a feedback item is based on, for the card's headline. Comes
+// straight from the item's evidence; null when it has none.
+export function relatedMeasurement(item: FeedbackItem): EvidenceRow | null {
+  const evidence = item.evidence;
+  const metric = typeof evidence.metric === 'string' ? METRIC_LABELS[evidence.metric] : undefined;
+  const cv = numberOf(evidence.coefficient_of_variation);
+  if (cv !== null) {
+    return { label: 'Speed variation across strokes', value: percent(cv) };
+  }
+  // A spread item is about variation, so its number is the spread, not the median.
+  const std = numberOf(evidence.std_deg);
+  if (metric && std !== null) {
+    return { label: `${metric.label}, std. deviation`, value: formatNumber(std, '°') };
+  }
+  const value = numberOf(evidence.median);
+  if (metric && value !== null) {
+    return { label: `${metric.label}, median`, value: formatNumber(value, metric.unit) };
+  }
+  const coverage = numberOf(evidence.pose_coverage);
+  if (coverage !== null) {
+    return { label: 'Body detected', value: percent(coverage) };
+  }
+  return null;
 }

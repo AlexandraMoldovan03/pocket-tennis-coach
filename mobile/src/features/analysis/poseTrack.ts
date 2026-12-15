@@ -45,16 +45,31 @@ function frameBefore(times: number[], tMs: number): number {
   return found;
 }
 
+// How far outside the frame a landmark may lie and still be drawn. MediaPipe
+// extrapolates joints it cannot see past the image edge; those guesses are
+// left out instead of being drawn off the body.
+const FRAME_MARGIN = 0.02;
+
 function pointAt(row: (number | null)[], slot: number): PosePoint | null {
   const x = row[slot * 2];
   const y = row[slot * 2 + 1];
-  return x === null || y === null ? null : { x, y };
+  if (x === null || y === null || x === undefined || y === undefined) {
+    return null;
+  }
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return null;
+  }
+  const outside = x < -FRAME_MARGIN || x > 1 + FRAME_MARGIN || y < -FRAME_MARGIN || y > 1 + FRAME_MARGIN;
+  return outside ? null : { x, y };
 }
 
 // The skeleton at `tMs`, blended linearly between the two nearest sampled frames
 // so it moves smoothly in slow motion.
 export function poseAt(track: PoseTrack, tMs: number): PoseFrame | null {
   const { tMs: times, points, landmarks } = track;
+  if (times.length === 0 || points.length !== times.length) {
+    return null;
+  }
   const before = frameBefore(times, tMs);
   const after = Math.min(before + 1, times.length - 1);
   if (before < 0) {
@@ -128,4 +143,23 @@ export function jumpTargetMs(swings: SwingResult[], number: number): number {
     .reduce<number | null>((latest, item) => (latest === null ? item.impactMs : Math.max(latest, item.impactMs)), null);
   const lead = previous === null ? STROKE_LEAD_MS : Math.min(STROKE_LEAD_MS, (swing.impactMs - previous) / 2 - 1);
   return Math.max(swing.impactMs - lead, 0);
+}
+
+// The stroke to go to from `current` (or, with no stroke selected, from the
+// time `tMs`) in the given direction, in order of contact time; null at the ends.
+export function neighbourStroke(
+  swings: SwingResult[],
+  current: number | null,
+  tMs: number,
+  direction: -1 | 1,
+): SwingResult | null {
+  const ordered = [...swings].sort((a, b) => a.impactMs - b.impactMs);
+  const index = current === null ? -1 : ordered.findIndex((swing) => swing.number === current);
+  if (index >= 0) {
+    return ordered[index + direction] ?? null;
+  }
+  if (direction === 1) {
+    return ordered.find((swing) => swing.impactMs > tMs) ?? null;
+  }
+  return [...ordered].reverse().find((swing) => swing.impactMs < tMs) ?? null;
 }

@@ -68,6 +68,10 @@ export function SegmentedControl<T extends string | number>({
                 isCompact ? styles.labelCompact : styles.labelRegular,
                 isSelected && styles.labelSelected,
               ]}
+              // On narrow phones a long label shrinks a little instead of wrapping.
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
             >
               {option.label}
             </Text>
@@ -98,6 +102,7 @@ const styles = StyleSheet.create({
   },
   optionRegular: {
     flex: 1,
+    paddingHorizontal: spacing.xs,
     minHeight: 44,
     borderRadius: radius.sm,
   },

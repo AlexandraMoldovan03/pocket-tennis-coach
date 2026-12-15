@@ -11,10 +11,17 @@ type DrillPanelProps = {
   drill: Drill;
 };
 
-// "Try this": a practice drill under an improvement item. Collapsed by default
-// so the feedback stays short to scan; opening it shows the full routine.
+// "Try this": the catalogue drill the server attached to an improvement item.
+// Collapsed it shows what to work on (title and cue); opening it shows the
+// routine. Why it matters (the drill's purpose) is shown by the feedback card.
+function plain(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 export function DrillPanel({ drill }: DrillPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
+  // Some drills are named after their cue; showing it twice adds nothing.
+  const showCue = plain(drill.cue) !== plain(drill.title);
 
   return (
     <View style={styles.panel}>
@@ -29,14 +36,13 @@ export function DrillPanel({ drill }: DrillPanelProps) {
         <View style={styles.headerText}>
           <Text style={styles.eyebrow}>Try this</Text>
           <Text style={styles.title}>{drill.title}</Text>
+          {showCue && <Text style={styles.cue}>“{drill.cue}”</Text>}
         </View>
         <Feather name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
       </Pressable>
 
       {isOpen && (
         <View style={styles.body}>
-          <Text style={styles.purpose}>{drill.purpose}</Text>
-
           <View style={styles.steps}>
             {drill.steps.map((step, index) => (
               <View key={index} style={styles.step}>
@@ -48,12 +54,12 @@ export function DrillPanel({ drill }: DrillPanelProps) {
 
           <View style={styles.facts}>
             <Fact icon="repeat" label="Dose" value={drill.dose} />
-            <Fact icon="message-circle" label="Cue" value={`“${drill.cue}”`} />
             <Fact icon="video" label="Check" value={drill.check} />
           </View>
 
           <Text style={styles.disclaimer}>
-            A common coaching drill, suggested from your measurements. The app has not tested whether it works for you.
+            A standard coaching drill from the app's fixed catalogue, matched to this feedback by a rule (not chosen by a
+            trained model). The app has not tested whether it works for you.
           </Text>
         </View>
       )}
@@ -107,9 +113,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.md,
   },
-  purpose: {
-    ...typography.caption,
-    lineHeight: 19,
+  cue: {
+    ...typography.footnote,
     color: colors.textSecondary,
   },
   steps: {

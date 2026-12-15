@@ -1,11 +1,6 @@
-import { ScrollView, StyleSheet } from 'react-native';
-
-import { SkeletonPlayer } from '../../components/SkeletonPlayer';
-import { CloseButton } from '../../components/CloseButton';
-import { LargeTitle } from '../../components/ui';
+import { ReplayScreen } from '../../screens/ReplayScreen';
 import { ResultsScreen } from '../../screens/ResultsScreen';
 import { colors } from '../../theme/colors';
-import { layout, spacing } from '../../theme/spacing';
 import { RouteFrame } from '../RouteFrame';
 import type { RootStackScreenProps } from '../types';
 import { useStartAnalysis } from '../useStartAnalysis';
@@ -14,8 +9,10 @@ export function ResultsRoute({ navigation, route }: RootStackScreenProps<'Result
   const { result, videoUri } = route.params;
   const { start } = useStartAnalysis();
   const sessionId = result.sessionId;
-  // Only an analysis made in this app session has both the clip and the pose track.
-  const canReplay = videoUri !== null && result.poseTrack !== null && result.poseTrack !== undefined;
+  // Only an analysis made in this app session still has the clip: saved
+  // sessions keep the measurements, not the video or the skeleton. Replay
+  // also opens without a skeleton, showing the video alone.
+  const canReplay = videoUri !== null;
 
   return (
     <RouteFrame>
@@ -37,33 +34,10 @@ export function ResultsRoute({ navigation, route }: RootStackScreenProps<'Result
 // Full-screen replay, presented over Results; closing it returns to the same scroll position.
 export function ReplayRoute({ navigation, route }: RootStackScreenProps<'Replay'>) {
   const { result, videoUri } = route.params;
-  const { video, swings, poseTrack } = result;
 
   return (
     <RouteFrame backgroundColor={colors.background}>
-      <ScrollView contentContainerStyle={styles.replay}>
-        <CloseButton onPress={navigation.goBack} accessibilityLabel="Close replay" />
-        <LargeTitle eyebrow="Replay" title="Skeleton overlay" />
-        {poseTrack && (
-          <SkeletonPlayer
-            uri={videoUri}
-            track={poseTrack}
-            swings={swings}
-            videoWidth={video.width}
-            videoHeight={video.height}
-            durationMs={video.durationMs}
-          />
-        )}
-      </ScrollView>
+      <ReplayScreen result={result} videoUri={videoUri} onClose={navigation.goBack} />
     </RouteFrame>
   );
 }
-
-const styles = StyleSheet.create({
-  replay: {
-    gap: spacing.xl,
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xxxl,
-  },
-});
