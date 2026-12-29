@@ -3,6 +3,8 @@ import Constants from 'expo-constants';
 import type { LocalVideo, StrokeType } from '../video/types';
 import { isCameraViewKind } from './cameraViewPresentation';
 import type {
+  ConfidenceLevel,
+  DominantHand,
   AnalysisResult,
   CameraView,
   Drill,
@@ -16,6 +18,7 @@ import type {
   StrokeCheckStatus,
   StrokeRacket,
   SwingResult,
+  StrokeConfidence,
 } from './types';
 
 const API_PORT = 8000;
@@ -75,6 +78,8 @@ export type ApiResponse = {
   key_frames?: unknown;
   racket?: unknown;
   stroke_checks?: unknown;
+  stroke_confidence?: unknown;
+  dominant_hand?: unknown;
   pose_track?: unknown;
 };
 
@@ -239,6 +244,27 @@ function toStrokeChecks(raw: unknown): StrokeCheck[] {
   });
 }
 
+const CONFIDENCE_LEVELS: readonly ConfidenceLevel[] = ['high', 'medium', 'low'];
+
+// Optional: a missing or malformed score is shown as N/A, never as low.
+function toStrokeConfidence(raw: unknown): StrokeConfidence[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.flatMap((entry): StrokeConfidence[] => {
+    if (!entry || typeof entry !== 'object') {
+      return [];
+    }
+    const item = entry as Record<string, unknown>;
+    const level = CONFIDENCE_LEVELS.find((value) => value === item.level);
+    const score = numberOrNull(item.score);
+    if (typeof item.number !== 'number' || score === null || !level) {
+      return [];
+    }
+    return [{ number: item.number, score, level }];
+  });
+}
+
 function isCoordinate(value: unknown): value is number | null {
   return value === null || typeof value === 'number';
 }
@@ -300,6 +326,8 @@ export function toResult(response: ApiResponse): AnalysisResult {
     keyFrames: toKeyFrames(response.key_frames),
     racket: toRacket(response.racket),
     strokeChecks: toStrokeChecks(response.stroke_checks),
+    strokeConfidence: toStrokeConfidence(response.stroke_confidence),
+    dominantHand: response.dominant_hand === 'left' ? 'left' : 'right',
     poseTrack: toPoseTrack(response.pose_track),
   };
 }
@@ -317,6 +345,7 @@ function fileNameFor(video: LocalVideo): string {
 export async function analyzeVideo(
   video: LocalVideo,
   strokeType: StrokeType,
+  dominantHand: DominantHand,
   signal: AbortSignal,
   onProgress?: (progress: AnalyzeProgress) => void,
 ): Promise<AnalyzeVideoResult> {
@@ -333,6 +362,7 @@ export async function analyzeVideo(
     type: video.metadata.mimeType ?? 'video/quicktime',
   } as unknown as Blob);
   body.append('stroke_type', strokeType);
+  body.append('dominant_hand', dominantHand);
 
   // XMLHttpRequest instead of fetch: in Expo SDK 58 the global fetch is
   // expo/fetch, which does not support { uri } FormData parts. React Native's

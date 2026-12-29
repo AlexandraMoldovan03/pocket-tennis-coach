@@ -63,7 +63,7 @@ export const MEASUREMENTS: MeasurementDefinition[] = [
     label: 'Min knee angle',
     unit: '°',
     digits: 0,
-    explanation: 'Smallest angle of the right knee during the forward swing. A smaller angle means more bend; 180° is straight.',
+    explanation: 'Smallest angle of the knee on your racket side during the forward swing. A smaller angle means more bend; 180° is straight.',
     read: (swing) => swing.minRightKneeAngleDeg,
   },
   {

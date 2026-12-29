@@ -1,7 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { confidenceFor } from '../../features/analysis/confidencePresentation';
 import { racketFor } from '../../features/analysis/measurements';
 import type { AnalysisResult } from '../../features/analysis/types';
+import { strokeTarget, type ReplayTarget } from '../../features/replay/feedbackTarget';
 import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
@@ -11,9 +13,11 @@ import { Button, EmptyState } from '../ui';
 type StrokesSegmentProps = {
   result: AnalysisResult;
   onCompareStrokes: () => void;
+  // Null when there is no clip to replay.
+  onOpenReplay: ((target: ReplayTarget) => void) | null;
 };
 
-export function StrokesSegment({ result, onCompareStrokes }: StrokesSegmentProps) {
+export function StrokesSegment({ result, onCompareStrokes, onOpenReplay }: StrokesSegmentProps) {
   const { swings } = result;
 
   if (swings.length === 0) {
@@ -47,6 +51,8 @@ export function StrokesSegment({ result, onCompareStrokes }: StrokesSegmentProps
           swing={swing}
           racket={racketFor(result, swing.number)}
           check={result.strokeChecks.find((item) => item.number === swing.number) ?? null}
+          confidence={confidenceFor(result, swing.number)}
+          onReplay={onOpenReplay ? () => onOpenReplay(strokeTarget(result, swing.number)) : undefined}
         />
       ))}
     </View>

@@ -1,16 +1,19 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ConfidenceBadge } from '../components/ConfidenceBadge';
 import { ClockLabel, ReplayTimeline } from '../components/replay/ReplayTimeline';
 import { SkeletonOverlay } from '../components/replay/SkeletonOverlay';
 import { StrokeMeasurementStrip } from '../components/replay/StrokeMeasurementStrip';
 import { EmptyState, SegmentedControl, type SegmentOption } from '../components/ui';
+import { confidenceFor, LOW_CONFIDENCE_WARNING } from '../features/analysis/confidencePresentation';
 import { racketFor } from '../features/analysis/measurements';
 import { activeSwing, CONTACT_LABEL_MS, jumpTargetMs, neighbourStroke } from '../features/analysis/poseTrack';
 import type { AnalysisResult } from '../features/analysis/types';
+import type { ReplayTarget } from '../features/replay/feedbackTarget';
 import { createPlaybackClock, type PlaybackClock, useClockValue } from '../features/replay/playbackClock';
 import { colors } from '../theme/colors';
 import { layout, radius, spacing } from '../theme/spacing';
@@ -19,6 +22,8 @@ import { typography } from '../theme/typography';
 type ReplayScreenProps = {
   result: AnalysisResult;
   videoUri: string;
+  // Where to open, paused; null starts at the beginning of the clip.
+  target: ReplayTarget | null;
   onClose: () => void;
 };
 
@@ -34,7 +39,7 @@ const SPEED_OPTIONS: SegmentOption<Speed>[] = [
 //
 // Playback time lives in a PlaybackClock, not in this component's state, so
 // playing the video does not re-render the screen; see playbackClock.ts.
-export function ReplayScreen({ result, videoUri, onClose }: ReplayScreenProps) {
+export function ReplayScreen({ result, videoUri, target, onClose }: ReplayScreenProps) {
   const { video, swings, poseTrack } = result;
   const durationMs = Math.max(video.durationMs, 1);
   // Frame stepping needs the frame rate; without it the step buttons are hidden.
@@ -48,7 +53,7 @@ export function ReplayScreen({ result, videoUri, onClose }: ReplayScreenProps) {
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const [speed, setSpeed] = useState<Speed>(1);
   const [showSkeleton, setShowSkeleton] = useState(poseTrack !== null);
-  const [selectedStroke, setSelectedStroke] = useState<number | null>(null);
+  const [selectedStroke, setSelectedStroke] = useState<number | null>(target?.stroke ?? null);
   const [, setMounted] = useState(false);
 
   // A short local file can be ready before the status listener is attached,
@@ -94,6 +99,17 @@ export function ReplayScreen({ result, videoUri, onClose }: ReplayScreenProps) {
     [clock, durationMs, player],
   );
 
+  // Open at the requested moment. The player ignores seeks until the clip is
+  // ready, and later status changes must not jump back here.
+  const openedAtTarget = useRef(false);
+  useEffect(() => {
+    if (ready && target && !openedAtTarget.current) {
+      openedAtTarget.current = true;
+      setSelectedStroke(target.stroke);
+      seek(target.timeMs);
+    }
+  }, [ready, seek, target]);
+
   const seekFromTimeline = useCallback(
     (targetMs: number) => {
       seek(targetMs);
@@ -135,6 +151,7 @@ export function ReplayScreen({ result, videoUri, onClose }: ReplayScreenProps) {
   }
 
   const selectedSwing = swings.find((swing) => swing.number === selectedStroke) ?? null;
+  const selectedConfidence = selectedSwing ? confidenceFor(result, selectedSwing.number) : null;
   const ordered = useMemo(() => [...swings].sort((a, b) => a.impactMs - b.impactMs), [swings]);
   const selectedIndex = selectedSwing ? ordered.indexOf(selectedSwing) : -1;
   const hasPrevious = neighbourStroke(swings, selectedStroke, clock.get(), -1) !== null;
@@ -212,7 +229,8 @@ export function ReplayScreen({ result, videoUri, onClose }: ReplayScreenProps) {
             />
           </View>
         )}
-        {ready && !isPlaying && (
+        {/* Opened at a moment to look at: the hint would cover the player. */}
+        {ready && !isPlaying && !target && (
           <View style={styles.playHint} pointerEvents="none">
             <Feather name="play" size={28} color={colors.textPrimary} />
           </View>
@@ -275,17 +293,30 @@ export function ReplayScreen({ result, videoUri, onClose }: ReplayScreenProps) {
           accessibilityLabel="Playback speed"
         />
         {swings.length > 0 && (
+          <View style={styles.confidence}>
+            {selectedSwing && <ConfidenceBadge confidence={selectedConfidence} />}
+          </View>
+        )}
+        {swings.length > 0 && (
           <StrokeMeasurementStrip
             swing={selectedSwing}
             racket={selectedSwing ? racketFor(result, selectedSwing.number) : null}
             hasRacketData={result.racket.length > 0}
           />
         )}
-        <Text style={styles.note}>
-          {poseTrack
-            ? 'The skeleton shows only joints the pose model saw clearly. Contact is estimated from peak wrist speed.'
-            : 'No skeleton was returned for this analysis, so only the video is shown.'}
-        </Text>
+        {/* The warning takes the note's place, so the controls do not move when
+            playback reaches a low-confidence stroke. */}
+        {selectedConfidence?.level === 'low' ? (
+          <Text style={[styles.note, styles.warning]} accessibilityRole="alert">
+            {LOW_CONFIDENCE_WARNING}
+          </Text>
+        ) : (
+          <Text style={styles.note}>
+            {poseTrack
+              ? 'The skeleton shows only joints the pose model saw clearly. Contact is estimated from peak wrist speed.'
+              : 'No skeleton was returned for this analysis, so only the video is shown.'}
+          </Text>
+        )}
       </View>
     </View>
   );
@@ -435,6 +466,12 @@ const styles = StyleSheet.create({
   controls: {
     gap: spacing.md,
     paddingHorizontal: layout.screenPadding,
+  },
+  confidence: {
+    minHeight: 24,
+  },
+  warning: {
+    color: colors.caution,
   },
   transport: {
     alignItems: 'center',

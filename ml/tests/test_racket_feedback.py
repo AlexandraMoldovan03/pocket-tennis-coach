@@ -17,7 +17,7 @@ def racket(number: int, drop: float | None, rise: float | None) -> StrokeRacket:
 
 def items(rackets: list[StrokeRacket], hidden: tuple[int, ...] = ()) -> dict[str, object]:
     checks = [StrokeCheck(n, "wrist_hidden", None, 120.0) for n in hidden]
-    board = SimpleNamespace(racket=rackets, stroke_checks=checks)
+    board = SimpleNamespace(racket=rackets, stroke_checks=checks, stroke_confidence=[])
     return {item.id: item for item in FeedbackGenerator()._racket_path(board)}  # type: ignore[arg-type]
 
 

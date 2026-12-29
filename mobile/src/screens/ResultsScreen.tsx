@@ -6,14 +6,17 @@ import { BackButton } from '../components/BackButton';
 import { CameraViewCard } from '../components/CameraViewCard';
 import { FeedbackSection } from '../components/FeedbackSection';
 import { ReferenceCard } from '../components/ReferenceCard';
+import { LowConfidenceWarning } from '../components/ConfidenceBadge';
 import { DataQualityRow } from '../components/results/DataQualityRow';
 import { MeasurementsSegment } from '../components/results/MeasurementsSegment';
 import { StrokesSegment } from '../components/results/StrokesSegment';
 import { TakeawayList } from '../components/results/TakeawayList';
 import { StatTile } from '../components/StatTile';
 import { Button, Section, SegmentedControl, useReduceMotion, type SegmentOption } from '../components/ui';
-import { pickTakeaways } from '../features/analysis/feedbackPresentation';
+import { allLowConfidence } from '../features/analysis/confidencePresentation';
+import { groupOf, pickTakeaways } from '../features/analysis/feedbackPresentation';
 import type { AnalysisResult } from '../features/analysis/types';
+import type { ReplayTarget } from '../features/replay/feedbackTarget';
 import { formatSessionDate } from '../features/sessions/formatSession';
 import { formatDuration } from '../features/video/formatMetadata';
 import { colors } from '../theme/colors';
@@ -24,8 +27,9 @@ import { typography } from '../theme/typography';
 type ResultsScreenProps = {
   result: AnalysisResult;
   // Opens the full-screen replay; null when there is nothing to replay (saved
-  // sessions keep neither the video nor the pose track).
-  onOpenReplay: (() => void) | null;
+  // sessions keep neither the video nor the pose track). Without a target it
+  // starts at the beginning of the clip.
+  onOpenReplay: ((target?: ReplayTarget) => void) | null;
   onBack: () => void;
   onNewVideo: () => void;
   // Opens the reference picker for this saved session.
@@ -58,7 +62,16 @@ export function ResultsScreen({
 
   // The camera-view note is shown in the camera card rather than in the list.
   const cameraNote = result.feedback.find((item) => item.id === 'camera_view') ?? null;
-  const feedback = useMemo(() => result.feedback.filter((item) => item.id !== 'camera_view'), [result.feedback]);
+  // With every stroke at low confidence, only the recording notes are shown:
+  // sessions saved before the score existed can still carry technique items.
+  const insufficientData = allLowConfidence(result);
+  const feedback = useMemo(
+    () =>
+      result.feedback.filter(
+        (item) => item.id !== 'camera_view' && (!insufficientData || groupOf(item) === 'limitation'),
+      ),
+    [insufficientData, result.feedback],
+  );
   const takeaways = useMemo(() => pickTakeaways(feedback), [feedback]);
   const posePercent = video.frames > 0 ? Math.round((video.framesWithPose / video.frames) * 100) : null;
   const averageSpeed =
@@ -124,8 +137,9 @@ export function ResultsScreen({
           <StatTile label="Avg wrist speed" value={averageSpeed?.toFixed(1) ?? null} unit="m/s" />
         </View>
         <DataQualityRow result={result} />
+        {insufficientData && <LowConfidenceWarning />}
         {onOpenReplay ? (
-          <Button variant="secondary" label="Watch Replay" icon="play-circle" onPress={onOpenReplay} />
+          <Button variant="secondary" label="Watch Replay" icon="play-circle" onPress={() => onOpenReplay()} />
         ) : (
           // Saved sessions keep the measurements but not the clip, so there is
           // nothing to play: say so instead of showing a broken player.
@@ -160,12 +174,12 @@ export function ResultsScreen({
                 title="Key takeaways"
                 footer="From the app's rule-based analysis of your measurements, not from a trained technique-classification model."
               >
-                <TakeawayList takeaways={takeaways} />
+                <TakeawayList result={result} takeaways={takeaways} onOpenReplay={onOpenReplay} />
               </Section>
             )}
 
             <Section title="Technical feedback">
-              <FeedbackSection feedback={feedback} />
+              <FeedbackSection result={result} feedback={feedback} onOpenReplay={onOpenReplay} />
             </Section>
 
             <Section title="Camera setup">
@@ -185,7 +199,9 @@ export function ResultsScreen({
             )}
           </>
         )}
-        {segment === 'strokes' && <StrokesSegment result={result} onCompareStrokes={onCompareStrokes} />}
+        {segment === 'strokes' && (
+          <StrokesSegment result={result} onCompareStrokes={onCompareStrokes} onOpenReplay={onOpenReplay} />
+        )}
         {segment === 'measurements' && <MeasurementsSegment result={result} />}
       </Animated.View>
 

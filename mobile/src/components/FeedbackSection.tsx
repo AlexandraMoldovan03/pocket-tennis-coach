@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { GROUP_TITLES, groupFeedback } from '../features/analysis/feedbackPresentation';
-import type { FeedbackItem } from '../features/analysis/types';
+import type { AnalysisResult, FeedbackItem } from '../features/analysis/types';
+import { feedbackTarget, type ReplayTarget } from '../features/replay/feedbackTarget';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
@@ -10,12 +11,14 @@ import { FeedbackCard } from './FeedbackCard';
 import { EmptyState } from './ui';
 
 type FeedbackSectionProps = {
+  result: AnalysisResult;
+  onOpenReplay: ((target: ReplayTarget) => void) | null;
   // Optional so a result from an older server (or state kept across a reload)
   // still renders.
   feedback: FeedbackItem[] | undefined;
 };
 
-export function FeedbackSection({ feedback }: FeedbackSectionProps) {
+export function FeedbackSection({ result, feedback, onOpenReplay }: FeedbackSectionProps) {
   const groups = useMemo(() => groupFeedback(feedback ?? []), [feedback]);
 
   if (groups.length === 0) {
@@ -35,7 +38,13 @@ export function FeedbackSection({ feedback }: FeedbackSectionProps) {
             {GROUP_TITLES[group]}
           </Text>
           {items.map((item) => (
-            <FeedbackCard key={item.id} item={item} group={group} />
+            <FeedbackCard
+              key={item.id}
+              item={item}
+              group={group}
+              replayTarget={feedbackTarget(result, item)}
+              onOpenReplay={onOpenReplay}
+            />
           ))}
         </View>
       ))}

@@ -1,9 +1,13 @@
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useState } from 'react';
+import { Switch } from 'react-native';
 
+import { DominantHandControl } from '../components/analyze/DominantHandControl';
 import { ListGroup, ListRow, Screen, Section, StatusBadge } from '../components/ui';
 import { getApiUrl } from '../features/analysis/analysisClient';
+import { setPreference, usePreferences } from '../features/settings/preferences';
 import { checkServerStatus, type ServerStatus } from '../features/settings/serverStatus';
+import { colors } from '../theme/colors';
 
 function statusBadge(state: ServerStatus) {
   switch (state.status) {
@@ -25,9 +29,10 @@ function modelValue(state: ServerStatus, available: (online: Extract<ServerStatu
   return available(state) ? 'Installed' : 'Missing';
 }
 
-// App and analysis-server information. Everything shown is read live; nothing is stored.
+// The choices remembered on this device, and live analysis-server information.
 export function SettingsScreen() {
   const [server, setServer] = useState<ServerStatus>({ status: 'checking' });
+  const { dominantHand, hidesFilmingGuide } = usePreferences();
   const apiUrl = getApiUrl();
 
   const refresh = useCallback(async () => {
@@ -41,6 +46,28 @@ export function SettingsScreen() {
 
   return (
     <Screen>
+      <Section title="Your racket hand" footer="Used for the next analyses. Saved sessions do not change.">
+        <DominantHandControl value={dominantHand} onChange={(hand) => setPreference('dominantHand', hand)} />
+      </Section>
+
+      <Section title="Recording">
+        <ListGroup>
+          <ListRow
+            title="Show filming guide"
+            subtitle="Tips before you choose a video."
+            hasInteractiveAccessory
+            accessory={
+              <Switch
+                value={!hidesFilmingGuide}
+                onValueChange={(shows) => setPreference('hidesFilmingGuide', !shows)}
+                trackColor={{ true: colors.accent }}
+                accessibilityLabel="Show filming guide"
+              />
+            }
+          />
+        </ListGroup>
+      </Section>
+
       <Section
         title="Analysis server"
         footer="Videos are analysed on your computer. Nothing is uploaded to the cloud."
@@ -55,7 +82,7 @@ export function SettingsScreen() {
 
       <Section
         title="About"
-        footer="Strokes are measured for a right-handed player. Backhands and serves are currently measured with the forehand rules."
+        footer="Backhands and serves are currently measured with the forehand rules."
       >
         <ListGroup>
           <ListRow title="Version" value={Constants.expoConfig?.version ?? '–'} />

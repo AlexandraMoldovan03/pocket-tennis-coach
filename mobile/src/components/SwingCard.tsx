@@ -2,11 +2,12 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { MEASUREMENTS, formatMeasurement, unitText } from '../features/analysis/measurements';
 import { STROKE_CHECK_PRESENTATION } from '../features/analysis/strokeCheckPresentation';
-import type { StrokeCheck, StrokeRacket, SwingResult } from '../features/analysis/types';
+import type { StrokeCheck, StrokeConfidence, StrokeRacket, SwingResult } from '../features/analysis/types';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { tabularNumbers, typography } from '../theme/typography';
-import { StatusBadge } from './ui';
+import { ConfidenceBadge, LowConfidenceWarning } from './ConfidenceBadge';
+import { Button, StatusBadge } from './ui';
 
 type SwingCardProps = {
   swing: SwingResult;
@@ -14,6 +15,9 @@ type SwingCardProps = {
   racket?: StrokeRacket | null;
   // Absent for results saved before stroke checks existed.
   check?: StrokeCheck | null;
+  confidence: StrokeConfidence | null;
+  // Absent when the clip is not available (saved sessions).
+  onReplay?: () => void;
 };
 
 // Short labels for the compact grid; the Measurements view explains each one.
@@ -38,7 +42,7 @@ function formatTimestamp(ms: number): string {
 
 // One detected stroke: when it happened, whether its racket path was confirmed,
 // and every measurement the server returned for it (N/A where it was missing).
-export function SwingCard({ swing, racket, check }: SwingCardProps) {
+export function SwingCard({ swing, racket, check, confidence, onReplay }: SwingCardProps) {
   const badge =
     check && (check.status === 'confirmed' || check.status === 'wrist_hidden')
       ? STROKE_CHECK_PRESENTATION[check.status]
@@ -53,7 +57,11 @@ export function SwingCard({ swing, racket, check }: SwingCardProps) {
         </Text>
         <Text style={styles.time}>Contact at {formatTimestamp(swing.impactMs)}</Text>
       </View>
-      {badge ? <StatusBadge label={badge.label} icon={badge.icon} tone={badge.tone} /> : null}
+      <View style={styles.badges}>
+        <ConfidenceBadge confidence={confidence} />
+        {badge ? <StatusBadge label={badge.label} icon={badge.icon} tone={badge.tone} /> : null}
+      </View>
+      {confidence?.level === 'low' && <LowConfidenceWarning />}
       <View style={styles.grid}>
         {definitions.map((definition) => {
           const text = formatMeasurement(definition.read(swing, racket ?? null), definition);
@@ -76,6 +84,15 @@ export function SwingCard({ swing, racket, check }: SwingCardProps) {
           );
         })}
       </View>
+      {onReplay && (
+        <Button
+          variant="plain"
+          label="Watch in Replay"
+          icon="play-circle"
+          onPress={onReplay}
+          accessibilityLabel={`Watch stroke ${swing.number} in Replay`}
+        />
+      )}
     </View>
   );
 }
@@ -100,6 +117,11 @@ const styles = StyleSheet.create({
     ...typography.footnote,
     ...tabularNumbers,
     color: colors.textSecondary,
+  },
+  badges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   grid: {
     flexDirection: 'row',

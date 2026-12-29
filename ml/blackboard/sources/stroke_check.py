@@ -1,9 +1,11 @@
-"""Strokes + racket path + wrist visibility → a status per stroke."""
+"""Strokes + racket path + wrist visibility + camera view → a status and a
+confidence score per stroke."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from stroke_analysis.confidence import score_strokes
 from stroke_analysis.stroke_check import check_strokes
 
 from ..blackboard import Blackboard
@@ -15,10 +17,12 @@ class StrokeVerifier(KnowledgeSource):
     strokes are only checked for a hidden wrist and are otherwise "unknown"."""
 
     name = "StrokeVerifier"
-    requires = frozenset({"pose_frames", "strokes", "racket"})
-    produces = frozenset({"stroke_checks"})
+    requires = frozenset({"pose_frames", "strokes", "racket", "camera_view"})
+    produces = frozenset({"stroke_checks", "stroke_confidence"})
 
     def contribute(self, board: Blackboard) -> dict[str, Any]:
-        assert board.pose_frames is not None and board.strokes is not None and board.racket is not None
-        return {"stroke_checks": check_strokes(
-            board.strokes, board.racket, board.pose_frames, board.config.racket_wrist)}
+        assert board.pose_frames is not None and board.strokes is not None
+        assert board.racket is not None and board.camera_view is not None
+        checks = check_strokes(board.strokes, board.racket, board.pose_frames, board.config.racket_wrist)
+        return {"stroke_checks": checks,
+                "stroke_confidence": score_strokes(checks, board.racket, board.camera_view)}

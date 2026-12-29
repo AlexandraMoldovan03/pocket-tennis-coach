@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { DominantHandControl } from '../../components/analyze/DominantHandControl';
 import { FlowLayout } from '../../components/analyze/FlowLayout';
 import { StrokeTypeList } from '../../components/analyze/StrokeTypeList';
 import { VideoIssueList } from '../../components/analyze/VideoIssueList';
 import { VideoThumbnail } from '../../components/analyze/VideoThumbnail';
 import { Button, LargeTitle, Section } from '../../components/ui';
+import type { DominantHand } from '../../features/analysis/types';
 import { formatDuration, formatFileSize, formatResolution } from '../../features/video/formatMetadata';
 import type { LocalVideo, StrokeType } from '../../features/video/types';
 import type { VideoIssue } from '../../features/video/videoValidation';
@@ -18,6 +20,8 @@ type AnalyzeReviewScreenProps = {
   issues: VideoIssue[];
   strokeType: StrokeType;
   onStrokeTypeChange: (strokeType: StrokeType) => void;
+  dominantHand: DominantHand;
+  onDominantHandChange: (hand: DominantHand) => void;
   onChangeVideo: () => void;
   onStart: () => void;
   onBack: () => void;
@@ -29,6 +33,8 @@ export function AnalyzeReviewScreen({
   issues,
   strokeType,
   onStrokeTypeChange,
+  dominantHand,
+  onDominantHandChange,
   onChangeVideo,
   onStart,
   onBack,
@@ -71,6 +77,10 @@ export function AnalyzeReviewScreen({
 
       <Section title="Stroke" footer="Only forehands can be analysed for now.">
         <StrokeTypeList value={strokeType} onChange={onStrokeTypeChange} />
+      </Section>
+
+      <Section title="Racket hand" footer="The arm and knee on this side are measured.">
+        <DominantHandControl value={dominantHand} onChange={onDominantHandChange} />
       </Section>
     </FlowLayout>
   );

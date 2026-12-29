@@ -15,6 +15,9 @@ type ListRowProps = {
   iconColor?: string;
   // Replaces the trailing value / chevron with a custom element.
   accessory?: ReactNode;
+  // Set when the accessory is a control (a switch): the row is then not read as
+  // one element, so VoiceOver can reach the control.
+  hasInteractiveAccessory?: boolean;
   // Makes the row a button with a chevron.
   onPress?: () => void;
   destructive?: boolean;
@@ -30,6 +33,7 @@ export function ListRow({
   icon,
   iconColor = colors.accent,
   accessory,
+  hasInteractiveAccessory = false,
   onPress,
   destructive = false,
   accessibilityLabel,
@@ -52,7 +56,7 @@ export function ListRow({
 
   if (!onPress) {
     return (
-      <View style={styles.row} accessible accessibilityLabel={accessibilityLabel}>
+      <View style={styles.row} accessible={!hasInteractiveAccessory} accessibilityLabel={accessibilityLabel}>
         {content}
       </View>
     );

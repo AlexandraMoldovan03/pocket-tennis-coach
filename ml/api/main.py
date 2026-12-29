@@ -26,11 +26,12 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request,
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from blackboard import AnalysisConfig, ControllerError, analyze_video, compare_with_reference
+from blackboard import AnalysisConfig, Blackboard, ControllerError, analyze_video, compare_with_reference
 from pose_pipeline import InvalidVideoError
 from pose_pipeline.video_io import SUPPORTED_EXTENSIONS
 from sessions import FrameStore, SessionStore, StoredSession, compare_results, reference_warnings
 from stroke_analysis.camera_view import CameraView
+from stroke_analysis.confidence import confidence_from_result
 from stroke_analysis.curves import StrokeCurve
 from stroke_analysis.drills import drill_for
 from stroke_analysis.pose_track import build_pose_track
@@ -46,6 +47,7 @@ MAX_UPLOAD_BYTES = 1024 * 1024 * 1024  # 1 GB
 CHUNK_BYTES = 1024 * 1024
 
 StrokeType = Literal["forehand", "backhand", "serve"]
+Hand = Literal["right", "left"]
 
 app = FastAPI(title="PocketTennisCoach local analysis")
 
@@ -157,6 +159,18 @@ class StrokeCheckResult(BaseModel):
     longest_hidden_ms: float
 
 
+class StrokeConfidenceResult(BaseModel):
+    """How clearly the stroke was recorded, 0-100 (heuristic, see
+    stroke_analysis.confidence). The three factors are fractions."""
+
+    number: int
+    score: int
+    level: Literal["high", "medium", "low"]
+    wrist_visibility: float
+    racket_detection: float
+    camera_clarity: float
+
+
 class PoseTrackResult(BaseModel):
     landmarks: list[int]
     t_ms: list[float]
@@ -183,6 +197,11 @@ class AnalysisResponse(BaseModel):
     racket: list[StrokeRacketResult] = []
     # Added with stroke checks; empty for older sessions.
     stroke_checks: list[StrokeCheckResult] = []
+    # Worked out when the result is sent and never stored, so saved sessions get
+    # it too; empty for sessions without stroke checks.
+    stroke_confidence: list[StrokeConfidenceResult] = []
+    # The racket hand. For "left", the arm and knee values describe the left side.
+    dominant_hand: Hand = "right"
     # The skeleton for the video overlay. Only in the fresh analysis response:
     # the video stays on the phone, so history sessions have nothing to draw on.
     pose_track: PoseTrackResult | None = None
@@ -328,48 +347,12 @@ def _save_upload(upload: UploadFile, destination: Path) -> None:
         raise HTTPException(400, "The uploaded file is empty.")
 
 
-# A plain `def` endpoint runs in FastAPI's thread pool, so the CPU-bound
-# analysis does not block the event loop.
-@app.post("/analyses", response_model=AnalysisResponse)
-def create_analysis(
-    video: UploadFile = File(...),
-    stroke_type: StrokeType = Form(...),
-    store: SessionStore = Depends(get_store),
-    frame_store: FrameStore = Depends(get_frame_store),
-) -> AnalysisResponse:
-    suffix = Path(video.filename or "").suffix.lower()
-    if suffix not in SUPPORTED_EXTENSIONS:
-        raise HTTPException(415, "Unsupported file type. Use MP4 or MOV.")
-
-    started = time.perf_counter()
-    work_dir = Path(tempfile.mkdtemp(prefix="ptc-analysis-"))
-    try:
-        input_path = work_dir / f"input{suffix}"
-        _save_upload(video, input_path)
-
-        config = AnalysisConfig(model_path=MODEL_PATH, stroke_type=stroke_type,
-                                racket_model_path=RACKET_MODEL_PATH)
-        try:
-            board = analyze_video(input_path, config)
-        except ControllerError as error:
-            if isinstance(error.__cause__, InvalidVideoError):
-                logger.warning("Invalid video: %s", error.__cause__)
-                raise HTTPException(
-                    422, "The video could not be read. It may be corrupted or use an unsupported codec."
-                ) from error
-            raise
-    except HTTPException:
-        raise
-    except Exception as error:  # noqa: BLE001 - report a clean error to the app
-        logger.exception("Analysis failed")
-        raise HTTPException(500, "The analysis failed on the server.") from error
-    finally:
-        shutil.rmtree(work_dir, ignore_errors=True)
-
+def analysis_response(board: Blackboard, processing_ms: float) -> AnalysisResponse:
+    """The finished blackboard as the JSON the app receives."""
     video_metadata = board.video_metadata
     assert video_metadata is not None and board.metrics is not None and board.feedback is not None
-    response = AnalysisResponse(
-        stroke_type=stroke_type,
+    return AnalysisResponse(
+        stroke_type=board.config.stroke_type,
         video=VideoInfo(
             width=video_metadata.width or 0,
             height=video_metadata.height or 0,
@@ -392,19 +375,68 @@ def create_analysis(
             )
             for m in board.metrics
         ],
-        processing_ms=round((time.perf_counter() - started) * 1000, 0),
+        processing_ms=processing_ms,
         feedback=_feedback_results([asdict(item) for item in board.feedback]),
         camera_view=_camera_view_result(board.camera_view),
         key_frames=[StrokeKeyFramesResult(**item.to_dict()) for item in board.key_frames or []],
         racket=[StrokeRacketResult(**item.to_dict()) for item in board.racket or []],
         stroke_checks=[StrokeCheckResult(**item.to_dict()) for item in board.stroke_checks or []],
+        stroke_confidence=[StrokeConfidenceResult(**item.to_dict()) for item in board.stroke_confidence or []],
+        dominant_hand=board.config.dominant_hand,
         pose_track=PoseTrackResult(**build_pose_track(board.pose_frames).to_dict())
         if board.pose_frames is not None else None,
     )
-    stored = response.model_dump(exclude={
+
+
+def stored_result(response: AnalysisResponse) -> dict[str, Any]:
+    """The part of a response that is saved; the rest is worked out when it is read."""
+    return response.model_dump(exclude={
         "session_id": True, "created_at": True, "reference_label": True, "pose_track": True,
-        "feedback": {"__all__": {"drill"}},
+        "stroke_confidence": True, "feedback": {"__all__": {"drill"}},
     })
+
+
+# A plain `def` endpoint runs in FastAPI's thread pool, so the CPU-bound
+# analysis does not block the event loop.
+@app.post("/analyses", response_model=AnalysisResponse)
+def create_analysis(
+    video: UploadFile = File(...),
+    stroke_type: StrokeType = Form(...),
+    dominant_hand: Hand = Form("right"),
+    store: SessionStore = Depends(get_store),
+    frame_store: FrameStore = Depends(get_frame_store),
+) -> AnalysisResponse:
+    suffix = Path(video.filename or "").suffix.lower()
+    if suffix not in SUPPORTED_EXTENSIONS:
+        raise HTTPException(415, "Unsupported file type. Use MP4 or MOV.")
+
+    started = time.perf_counter()
+    work_dir = Path(tempfile.mkdtemp(prefix="ptc-analysis-"))
+    try:
+        input_path = work_dir / f"input{suffix}"
+        _save_upload(video, input_path)
+
+        config = AnalysisConfig(model_path=MODEL_PATH, stroke_type=stroke_type, dominant_hand=dominant_hand,
+                                racket_model_path=RACKET_MODEL_PATH)
+        try:
+            board = analyze_video(input_path, config)
+        except ControllerError as error:
+            if isinstance(error.__cause__, InvalidVideoError):
+                logger.warning("Invalid video: %s", error.__cause__)
+                raise HTTPException(
+                    422, "The video could not be read. It may be corrupted or use an unsupported codec."
+                ) from error
+            raise
+    except HTTPException:
+        raise
+    except Exception as error:  # noqa: BLE001 - report a clean error to the app
+        logger.exception("Analysis failed")
+        raise HTTPException(500, "The analysis failed on the server.") from error
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+    response = analysis_response(board, round((time.perf_counter() - started) * 1000, 0))
+    stored = stored_result(response)
     # Curves are kept for reference comparisons but not sent to the app.
     stored["stroke_curves"] = [curve.to_dict() for curve in board.stroke_curves or []]
     try:
@@ -456,6 +488,7 @@ def get_session(session_id: str, store: SessionStore = Depends(get_store)) -> An
     # The stored values for these keys (if any) are replaced by the store's own.
     return AnalysisResponse(**{**session.result, "session_id": session.id, "created_at": session.created_at,
                                "reference_label": session.reference_label,
+                               "stroke_confidence": [item.to_dict() for item in confidence_from_result(session.result)],
                                "feedback": _feedback_results(session.result.get("feedback") or [])})
 
 

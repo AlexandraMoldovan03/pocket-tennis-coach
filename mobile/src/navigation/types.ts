@@ -2,7 +2,8 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import type { AnalysisResult } from '../features/analysis/types';
+import type { AnalysisResult, DominantHand } from '../features/analysis/types';
+import type { ReplayTarget } from '../features/replay/feedbackTarget';
 import type { LocalVideo, StrokeType } from '../features/video/types';
 
 // The three main sections, shown with the tab bar.
@@ -20,11 +21,12 @@ export type RootStackParamList = {
   AnalyzeGuide: undefined;
   AnalyzeSelect: { video: LocalVideo };
   AnalyzeReview: { video: LocalVideo };
-  AnalyzeRun: { video: LocalVideo; strokeType: StrokeType };
+  AnalyzeRun: { video: LocalVideo; strokeType: StrokeType; dominantHand: DominantHand };
   // videoUri is set only for an analysis made in this app session: saved sessions
   // keep no video and no pose track, so they cannot be replayed.
   Results: { result: AnalysisResult; videoUri: string | null };
-  Replay: { result: AnalysisResult; videoUri: string };
+  // With a target, Replay opens paused at that stroke and moment.
+  Replay: { result: AnalysisResult; videoUri: string; target?: ReplayTarget };
   Compare: { firstId: string; secondId: string };
   StrokePicker: { session: AnalysisResult };
   StrokeCompare: undefined;

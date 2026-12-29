@@ -10,15 +10,19 @@ import {
   type FeedbackGroup,
 } from '../features/analysis/feedbackPresentation';
 import type { FeedbackItem } from '../features/analysis/types';
+import type { ReplayTarget } from '../features/replay/feedbackTarget';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { tabularNumbers, typography } from '../theme/typography';
 import { DrillPanel } from './DrillPanel';
-import { StatusBadge, type StatusTone } from './ui';
+import { Button, StatusBadge, type StatusTone } from './ui';
 
 type FeedbackCardProps = {
   item: FeedbackItem;
   group: FeedbackGroup;
+  // The stroke that shows this best; null when there is none or no clip to play.
+  replayTarget: ReplayTarget | null;
+  onOpenReplay: ((target: ReplayTarget) => void) | null;
 };
 
 const GROUP_ICONS: Record<FeedbackGroup, keyof typeof Feather.glyphMap> = {
@@ -48,7 +52,7 @@ const BASIS_STYLES: Record<FeedbackItem['basis'], { tone: StatusTone; icon: keyo
   measurement_quality: { tone: 'limitation', icon: 'camera' },
 };
 
-function FeedbackCardComponent({ item, group }: FeedbackCardProps) {
+function FeedbackCardComponent({ item, group, replayTarget, onOpenReplay }: FeedbackCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const rows = evidenceRows(item.evidence);
   const basis = BASIS_STYLES[item.basis];
@@ -82,6 +86,16 @@ function FeedbackCardComponent({ item, group }: FeedbackCardProps) {
         <Text style={styles.blockLabel}>What the analysis found</Text>
         <Text style={styles.message}>{item.message}</Text>
       </View>
+
+      {replayTarget && onOpenReplay && (
+        <Button
+          variant="secondary"
+          label={`See Stroke ${replayTarget.stroke}`}
+          icon="play-circle"
+          onPress={() => onOpenReplay(replayTarget)}
+          accessibilityHint="Opens the replay at this stroke"
+        />
+      )}
 
       {item.drill && (
         <View style={styles.block}>

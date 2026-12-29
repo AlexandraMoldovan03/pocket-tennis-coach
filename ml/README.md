@@ -33,10 +33,22 @@ Impact is approximated as peak wrist speed; the ball is not tracked.
 ```bash
 .venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
-`POST /analyses` (multipart: `video`, `stroke_type`) returns the swings and metrics as JSON;
+`POST /analyses` (multipart: `video`, `stroke_type`, optional `dominant_hand`) returns the swings and metrics as JSON;
 `GET /health` checks the model. The upload is processed in a temporary folder and deleted.
 No authentication: run it only on a trusted local network. The app finds it on the same
 computer as the Expo dev server (override with `EXPO_PUBLIC_API_URL`).
+
+## Dataset export (for manual labelling)
+```bash
+.venv/bin/python scripts/export_dataset.py --videos path/to/folder   # add --left-handed if needed
+.venv/bin/python scripts/export_dataset.py --sessions
+```
+Writes one row per detected stroke to `output/dataset_videos.csv` / `output/dataset_sessions.csv`
+(not committed). Fill in `coach_label` with `good`, `needs_work` or `not_a_stroke`; exporting
+again keeps the labels, matched by `video_id` and contact time. Missing values are empty cells.
+Use one of the two files for training, not both: the same clip has a different `video_id` in each.
+Split training and test data by `video_id`, never by row. `confidence_score` describes how clearly
+the stroke was recorded (heuristic, see `stroke_analysis/confidence.py`), not how good it was.
 
 ## Blackboard architecture (`blackboard/`)
 `Controller` runs knowledge sources (`PoseEstimator` → `StrokeDetector` →

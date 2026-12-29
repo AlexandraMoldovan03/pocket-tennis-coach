@@ -14,7 +14,7 @@ from blackboard.sources import FeedbackGenerator
 from sessions import compare_results
 from stroke_analysis.camera_view import MIN_FRAMES, estimate_camera_view
 from stroke_analysis.landmarks import NUM_LANDMARKS, LandmarkSeries
-from stroke_analysis.swings import LEFT_WRIST, Swing
+from stroke_analysis.swings import Swing
 
 L_SHOULDER, R_SHOULDER, L_HIP, R_HIP = 11, 12, 23, 24
 NOSE, L_ANKLE, R_ANKLE = 0, 27, 28
@@ -99,7 +99,7 @@ class CameraFeedbackTest(unittest.TestCase):
     def test_racket_arm_on_far_side(self) -> None:
         items = self._feedback(_turned_series(90))  # left side nearer, right-handed
         self.assertIn("far side", items["camera_view"].message)
-        lefty = self._feedback(_turned_series(90), config=AnalysisConfig(racket_wrist=LEFT_WRIST))
+        lefty = self._feedback(_turned_series(90), config=AnalysisConfig(dominant_hand="left"))
         self.assertNotIn("far side", lefty["camera_view"].message)
 
     def test_framing_problems(self) -> None:

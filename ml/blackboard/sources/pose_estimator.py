@@ -9,6 +9,7 @@ import numpy as np
 from pose_pipeline.pose_estimator import FramePose
 from pose_pipeline.pose_estimator import PoseEstimator as MediaPipePoseEstimator
 from pose_pipeline.video_io import VideoReader
+from stroke_analysis.handedness import for_racket_hand
 from stroke_analysis.landmarks import NUM_LANDMARKS, LandmarkSeries
 
 from ..blackboard import Blackboard, VideoMetadata
@@ -56,7 +57,7 @@ class PoseEstimator(KnowledgeSource):
             info = reader.info
 
         return {
-            "pose_frames": series_from_frame_poses(poses),
+            "pose_frames": for_racket_hand(series_from_frame_poses(poses), config.dominant_hand),
             "video_metadata": VideoMetadata(
                 width=info.width,
                 height=info.height,

@@ -7,7 +7,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from stroke_analysis.camera_view import CameraView
+from stroke_analysis.confidence import StrokeConfidence
 from stroke_analysis.curves import StrokeCurve
+from stroke_analysis.handedness import Hand, for_racket_hand
 from stroke_analysis.key_frames import StrokeKeyFrames
 from stroke_analysis.landmarks import LandmarkSeries
 from stroke_analysis.metrics import SwingMetrics
@@ -25,6 +27,9 @@ class AnalysisConfig:
     model_path: Path | None = None  # required only when pose must be estimated
     racket_model_path: Path | None = None  # optional; without it the racket is not tracked
     stroke_type: str = "forehand"
+    # The racket hand. Landmarks are relabelled before they reach the blackboard
+    # (see stroke_analysis.handedness), so `racket_wrist` is right for both hands.
+    dominant_hand: Hand = "right"
     racket_wrist: int = RIGHT_WRIST
     min_pose_confidence: float = 0.5
 
@@ -91,6 +96,7 @@ class Blackboard:
     key_frames: list[StrokeKeyFrames] | None = None
     racket: list[StrokeRacket] | None = None
     stroke_checks: list[StrokeCheck] | None = None
+    stroke_confidence: list[StrokeConfidence] | None = None
     metrics: list[SwingMetrics] | None = None
     feedback: list[FeedbackItem] | None = None
     reference_comparison: dict[str, Any] | None = None
@@ -111,7 +117,8 @@ class Blackboard:
         config: AnalysisConfig,
         video_metadata: VideoMetadata | None = None,
     ) -> Blackboard:
-        board = cls(config=config, pose_frames=pose_frames, pose_origin="precomputed")
+        board = cls(config=config, pose_frames=for_racket_hand(pose_frames, config.dominant_hand),
+                    pose_origin="precomputed")
         board.video_metadata = video_metadata or metadata_from_landmarks(pose_frames)
         return board
 

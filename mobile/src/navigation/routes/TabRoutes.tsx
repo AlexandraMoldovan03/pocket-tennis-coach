@@ -1,19 +1,41 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Alert } from 'react-native';
 
 import { getSession } from '../../features/sessions/sessionsClient';
+import { usePreferences } from '../../features/settings/preferences';
 import { HistoryScreen } from '../../screens/HistoryScreen';
 import { HomeScreen } from '../../screens/HomeScreen';
 import { ProgressScreen } from '../../screens/ProgressScreen';
 import { RouteFrame } from '../RouteFrame';
 import type { MainTabScreenProps } from '../types';
+import { useStartAnalysis } from '../useStartAnalysis';
 
 const TAB_EDGES = ['top', 'right', 'left'] as const;
 
 export function HomeRoute({ navigation }: MainTabScreenProps<'Home'>) {
+  const { hidesFilmingGuide } = usePreferences();
+  const { start, isPicking, errorMessage } = useStartAnalysis();
+
+  // Without the guide the picker opens straight from Home, which has no place
+  // of its own for a picker error.
+  useEffect(() => {
+    if (errorMessage) {
+      Alert.alert('Could not open the video', errorMessage);
+    }
+  }, [errorMessage]);
+
+  function analyze() {
+    if (!hidesFilmingGuide) {
+      navigation.navigate('AnalyzeGuide');
+    } else if (!isPicking) {
+      start();
+    }
+  }
+
   return (
     <RouteFrame edges={[...TAB_EDGES]}>
       <HomeScreen
-        onAnalyzePress={() => navigation.navigate('AnalyzeGuide')}
+        onAnalyzePress={analyze}
         onHistoryPress={() => navigation.navigate('History')}
         onSettingsPress={() => navigation.navigate('Settings')}
       />

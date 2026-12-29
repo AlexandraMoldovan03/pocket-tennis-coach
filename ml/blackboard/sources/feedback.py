@@ -15,10 +15,10 @@ from typing import Any
 import numpy as np
 
 from stroke_analysis.camera_view import CameraView
+from stroke_analysis.confidence import MEDIUM_MIN_SCORE
 from stroke_analysis.metrics import SwingMetrics
 from stroke_analysis.racket import StrokeRacket
 from stroke_analysis.stroke_check import MIN_HIDDEN_RUN_MS
-from stroke_analysis.swings import RIGHT_WRIST
 
 from ..blackboard import Blackboard, FeedbackItem
 from ..knowledge_source import KnowledgeSource
@@ -68,6 +68,10 @@ def _summary(pairs: list[tuple[int, float]]) -> dict[str, Any]:
     }
 
 
+def _low_confidence(board: Blackboard) -> set[int]:
+    return {c.number for c in board.stroke_confidence or [] if c.level == "low"}
+
+
 def _strokes_label(numbers: list[int]) -> str:
     joined = ", ".join(f"#{n}" for n in numbers)
     return f"Stroke {joined}" if len(numbers) == 1 else f"Strokes {joined}"
@@ -75,7 +79,8 @@ def _strokes_label(numbers: list[int]) -> str:
 
 class FeedbackGenerator(KnowledgeSource):
     name = "FeedbackGenerator"
-    requires = frozenset({"metrics", "video_metadata", "pose_frames", "camera_view", "stroke_checks", "racket"})
+    requires = frozenset({"metrics", "video_metadata", "pose_frames", "camera_view", "stroke_checks",
+                          "stroke_confidence", "racket"})
     produces = frozenset({"feedback"})
 
     def __init__(self, thresholds: FeedbackThresholds | None = None) -> None:
@@ -84,14 +89,18 @@ class FeedbackGenerator(KnowledgeSource):
     def contribute(self, board: Blackboard) -> dict[str, Any]:
         assert board.metrics is not None
         items: list[FeedbackItem] = []
-        items += self._technique(board.metrics)
+        # Strokes with low confidence are left out of every technique rule: their
+        # values would change the medians without being reliable themselves.
+        low = _low_confidence(board)
+        reliable = [m for m in board.metrics if m.swing.number not in low]
+        items += self._technique(reliable, board.config.dominant_hand)
         items += self._racket_path(board)
-        items += self._consistency(board.metrics)
+        items += self._consistency(reliable)
         items += self._data_quality(board)
         items += self._recording_setup(board)
         return {"feedback": items}
 
-    def _technique(self, metrics: list[SwingMetrics]) -> list[FeedbackItem]:
+    def _technique(self, metrics: list[SwingMetrics], side: str) -> list[FeedbackItem]:
         t = self.thresholds
         items: list[FeedbackItem] = []
 
@@ -104,7 +113,7 @@ class FeedbackGenerator(KnowledgeSource):
                     category="technique",
                     title="Limited knee bend",
                     message=(
-                        f"Your right knee stays fairly straight during the forward swing "
+                        f"Your {side} knee stays fairly straight during the forward swing "
                         f"(median minimum angle {summary['median']}°). Bending the knees more "
                         f"before the swing can help you use your legs to generate power."
                     ),
@@ -118,7 +127,7 @@ class FeedbackGenerator(KnowledgeSource):
                     category="technique",
                     title="Knees are bending",
                     message=(
-                        f"Your right knee bends during the forward swing (median minimum "
+                        f"Your {side} knee bends during the forward swing (median minimum "
                         f"angle {summary['median']}°), which supports leg drive."
                     ),
                     evidence={"metric": "min_right_knee_angle_deg", **summary,
@@ -170,8 +179,10 @@ class FeedbackGenerator(KnowledgeSource):
 
     def _racket_values(self, board: Blackboard, attribute: str) -> list[tuple[int, float]]:
         """One racket value per stroke, leaving out strokes whose wrist was
-        hidden before contact: their contact (and so the window) may be wrong."""
+        hidden before contact (their contact, and so the window, may be wrong)
+        and any other stroke with low confidence."""
         hidden = {c.number for c in board.stroke_checks or [] if c.status == "wrist_hidden"}
+        hidden |= _low_confidence(board)
         racket: list[StrokeRacket] = board.racket or []
         return [(r.number, float(getattr(r, attribute))) for r in racket
                 if r.number not in hidden and getattr(r, attribute) is not None]
@@ -334,6 +345,7 @@ class FeedbackGenerator(KnowledgeSource):
                 ))
 
         items += self._stroke_checks(board)
+        items += self._low_confidence_strokes(board)
 
         if metadata.width and metadata.height:
             short_side = min(metadata.width, metadata.height)
@@ -367,8 +379,8 @@ class FeedbackGenerator(KnowledgeSource):
             message=(
                 f"{_strokes_label(numbers)}: the racket wrist was hidden just before the estimated "
                 f"contact, so the real swing may have been missed and the contact estimated too late. "
-                f"Treat {'its' if len(numbers) == 1 else 'their'} values with caution; filming from "
-                f"the side keeps the racket arm visible."
+                f"{'It is' if len(numbers) == 1 else 'They are'} left out of the technique feedback; "
+                f"filming from the side keeps the racket arm visible."
             ),
             evidence={
                 "strokes": numbers,
@@ -376,6 +388,43 @@ class FeedbackGenerator(KnowledgeSource):
                 "min_hidden_run_ms": MIN_HIDDEN_RUN_MS,
             },
             basis="heuristic_threshold",
+        )]
+
+    def _low_confidence_strokes(self, board: Blackboard) -> list[FeedbackItem]:
+        low = sorted(_low_confidence(board))
+        if not low:
+            return []
+        scores = {c.number: c.score for c in board.stroke_confidence or []}
+        evidence = {"strokes": low, "confidence_score": {n: scores[n] for n in low},
+                    "min_score": MEDIUM_MIN_SCORE}
+        if len(low) == len(board.metrics or []):
+            return [FeedbackItem(
+                id="insufficient_data",
+                category="data_quality",
+                title="Not enough data for a reliable assessment",
+                message=(
+                    "None of the strokes was seen clearly enough for technique feedback. "
+                    "Check the camera angle or racket visibility."
+                ),
+                evidence=evidence,
+                basis="measurement_quality",
+            )]
+        # A hidden wrist already has its own, more specific note.
+        hidden = {c.number for c in board.stroke_checks or [] if c.status == "wrist_hidden"}
+        others = [n for n in low if n not in hidden]
+        if not others:
+            return []
+        return [FeedbackItem(
+            id="strokes_low_confidence",
+            category="data_quality",
+            title="Some strokes left out",
+            message=(
+                f"{_strokes_label(others)}: not enough data for a reliable assessment, so "
+                f"{'it is' if len(others) == 1 else 'they are'} left out of the technique feedback. "
+                f"Check the camera angle or racket visibility."
+            ),
+            evidence={**evidence, "strokes": others},
+            basis="measurement_quality",
         )]
 
     # What each view means for the measurements. Rotation and knee bend are
@@ -419,7 +468,7 @@ class FeedbackGenerator(KnowledgeSource):
         if view.view != "unknown" and view.torso_yaw_deg is not None:
             title, note = self._VIEW_NOTES[view.view]
             message = f"You face about {view.torso_yaw_deg:.0f}° away from the camera between strokes. {note}"
-            racket_side = "right" if board.config.racket_wrist == RIGHT_WRIST else "left"
+            racket_side = board.config.dominant_hand
             if view.near_side is not None and view.near_side != racket_side:
                 message += " Your racket arm is on the far side of your body, so it may be hidden at times."
             items.append(FeedbackItem(

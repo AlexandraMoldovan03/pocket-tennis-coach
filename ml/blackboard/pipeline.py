@@ -24,7 +24,7 @@ from .sources import (
 
 GOAL = frozenset({
     "video_metadata", "pose_frames", "strokes", "camera_view", "stroke_curves", "key_frames", "racket",
-    "stroke_checks", "metrics", "feedback",
+    "stroke_checks", "stroke_confidence", "metrics", "feedback",
 })
 REFERENCE_GOAL = frozenset({"reference_comparison"})
 

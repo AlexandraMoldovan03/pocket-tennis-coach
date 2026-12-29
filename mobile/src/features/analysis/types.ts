@@ -98,6 +98,18 @@ export type StrokeCheck = {
   longestHiddenMs: number;
 };
 
+export type DominantHand = 'right' | 'left';
+
+export type ConfidenceLevel = 'high' | 'medium' | 'low';
+
+// How clearly a stroke was recorded (0–100), from wrist visibility, racket
+// detection and camera angle. A heuristic about the data, not about technique.
+export type StrokeConfidence = {
+  number: number;
+  score: number;
+  level: ConfidenceLevel;
+};
+
 export type AnalysisResult = {
   strokeType: StrokeType;
   video: {
@@ -125,6 +137,10 @@ export type AnalysisResult = {
   racket: StrokeRacket[];
   // Empty for results saved before stroke checks existed.
   strokeChecks: StrokeCheck[];
+  // Empty (shown as N/A) when the result has no stroke checks or camera view.
+  strokeConfidence: StrokeConfidence[];
+  // The racket hand. For 'left', the arm and knee values describe the left side.
+  dominantHand: DominantHand;
   // Only on a fresh analysis: history sessions have no video to draw it on.
   poseTrack: PoseTrack | null;
 };

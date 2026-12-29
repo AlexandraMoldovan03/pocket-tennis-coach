@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 
 import { analyzeVideo } from '../../features/analysis/analysisClient';
 import type { AnalysisResult } from '../../features/analysis/types';
+import { setPreference, usePreferences } from '../../features/settings/preferences';
 import type { LocalVideo, StrokeType } from '../../features/video/types';
 import { useVideoPicker } from '../../features/video/useVideoPicker';
 import { validateVideo } from '../../features/video/videoValidation';
@@ -35,10 +36,20 @@ function useExitFlow(navigation: Pick<FlowNavigation, 'getState' | 'dispatch'>) 
 
 export function AnalyzeGuideRoute({ navigation }: RootStackScreenProps<'AnalyzeGuide'>) {
   const { start, isPicking, errorMessage } = useStartAnalysis();
+  const { dominantHand, hidesFilmingGuide } = usePreferences();
   const exitFlow = useExitFlow(navigation);
   return (
     <RouteFrame>
-      <AnalyzeGuideScreen onChooseVideo={start} onCancel={exitFlow} isPicking={isPicking} errorMessage={errorMessage} />
+      <AnalyzeGuideScreen
+        dominantHand={dominantHand}
+        onDominantHandChange={(hand) => setPreference('dominantHand', hand)}
+        hidesGuide={hidesFilmingGuide}
+        onHidesGuideChange={(hides) => setPreference('hidesFilmingGuide', hides)}
+        onChooseVideo={start}
+        onCancel={exitFlow}
+        isPicking={isPicking}
+        errorMessage={errorMessage}
+      />
     </RouteFrame>
   );
 }
@@ -80,6 +91,7 @@ export function AnalyzeSelectRoute({ navigation, route }: RootStackScreenProps<'
 export function AnalyzeReviewRoute({ navigation, route }: RootStackScreenProps<'AnalyzeReview'>) {
   const { video } = route.params;
   const [strokeType, setStrokeType] = useState<StrokeType>('forehand');
+  const { dominantHand } = usePreferences();
   const exitFlow = useExitFlow(navigation);
   const warnings = useMemo(() => validateVideo(video).filter((issue) => issue.severity === 'warning'), [video]);
   // A double tap must not start two analyses.
@@ -94,7 +106,7 @@ export function AnalyzeReviewRoute({ navigation, route }: RootStackScreenProps<'
       return;
     }
     isStartingRef.current = true;
-    navigation.navigate('AnalyzeRun', { video, strokeType });
+    navigation.navigate('AnalyzeRun', { video, strokeType, dominantHand });
   }
 
   return (
@@ -104,6 +116,8 @@ export function AnalyzeReviewRoute({ navigation, route }: RootStackScreenProps<'
         issues={warnings}
         strokeType={strokeType}
         onStrokeTypeChange={setStrokeType}
+        dominantHand={dominantHand}
+        onDominantHandChange={(hand) => setPreference('dominantHand', hand)}
         onChangeVideo={navigation.goBack}
         onStart={start}
         onBack={navigation.goBack}
@@ -116,7 +130,7 @@ export function AnalyzeReviewRoute({ navigation, route }: RootStackScreenProps<'
 // Starts the upload as soon as it opens. Results replaces this screen only after
 // the server has returned a complete analysis, so Back from Results lands on Review.
 export function AnalyzeRunRoute({ navigation, route }: RootStackScreenProps<'AnalyzeRun'>) {
-  const { video, strokeType } = route.params;
+  const { video, strokeType, dominantHand } = route.params;
   const fileSizeBytes = video.metadata.fileSizeBytes;
   const [state, setState] = useState<RunState>({ phase: 'working', elapsedSeconds: 0, fileSizeBytes });
   const abortRef = useRef<AbortController | null>(null);
@@ -134,7 +148,7 @@ export function AnalyzeRunRoute({ navigation, route }: RootStackScreenProps<'Ana
     setState({ phase: 'working', elapsedSeconds: 0, fileSizeBytes });
     let isProcessing = false;
 
-    const result = await analyzeVideo(video, strokeType, controller.signal, (progress) => {
+    const result = await analyzeVideo(video, strokeType, dominantHand, controller.signal, (progress) => {
       if (progress.stage === 'uploading') {
         setState({ phase: 'uploading', sentBytes: progress.sentBytes, totalBytes: progress.totalBytes });
       } else if (!isProcessing) {
@@ -153,7 +167,7 @@ export function AnalyzeRunRoute({ navigation, route }: RootStackScreenProps<'Ana
       setState({ phase: 'error', message: result.message });
     }
     // 'canceled' only happens when the user stopped it, and the screen is already leaving.
-  }, [fileSizeBytes, strokeType, video]);
+  }, [dominantHand, fileSizeBytes, strokeType, video]);
 
   useEffect(() => {
     run();

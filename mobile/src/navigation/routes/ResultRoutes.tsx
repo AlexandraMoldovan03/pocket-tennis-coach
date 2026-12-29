@@ -20,7 +20,7 @@ export function ResultsRoute({ navigation, route }: RootStackScreenProps<'Result
         result={result}
         onBack={navigation.goBack}
         onNewVideo={start}
-        onOpenReplay={canReplay ? () => navigation.navigate('Replay', { result, videoUri }) : null}
+        onOpenReplay={canReplay ? (target) => navigation.navigate('Replay', { result, videoUri, target }) : null}
         onCompareWithReference={() => sessionId && navigation.navigate('ReferencePicker', { sessionId })}
         onCompareStrokes={() => sessionId && navigation.navigate('StrokePicker', { session: result })}
         onReferenceLabelChange={(label) =>
@@ -33,11 +33,11 @@ export function ResultsRoute({ navigation, route }: RootStackScreenProps<'Result
 
 // Full-screen replay, presented over Results; closing it returns to the same scroll position.
 export function ReplayRoute({ navigation, route }: RootStackScreenProps<'Replay'>) {
-  const { result, videoUri } = route.params;
+  const { result, videoUri, target } = route.params;
 
   return (
     <RouteFrame backgroundColor={colors.background}>
-      <ReplayScreen result={result} videoUri={videoUri} onClose={navigation.goBack} />
+      <ReplayScreen result={result} videoUri={videoUri} target={target ?? null} onClose={navigation.goBack} />
     </RouteFrame>
   );
 }
