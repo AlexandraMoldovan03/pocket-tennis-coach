@@ -50,6 +50,21 @@ Use one of the two files for training, not both: the same clip has a different `
 Split training and test data by `video_id`, never by row. `confidence_score` describes how clearly
 the stroke was recorded (heuristic, see `stroke_analysis/confidence.py`), not how good it was.
 
+## Coach labels (what to fix in each stroke)
+```bash
+.venv/bin/python scripts/prepare_coaching.py --videos path/to/folder   # add --left-handed if needed
+open output/coach/index.html
+.venv/bin/python scripts/coach_report.py ~/Downloads/coach_labels_*.json
+```
+The first command makes an offline page (in Romanian) with a short clip of every stroke; running it
+again only adds new videos. The coach picks a verdict and a stroke type, and marks faults from
+`stroke_analysis/coach_faults.py` as "a little" or "a lot"; missing ones can be typed in. The page does
+not show the app's own conclusions. The report writes `output/coach/dataset.csv` with one column per
+fault (0 not present, 1 a little, 2 a lot, empty = not known) and says which faults have enough
+examples for a first experiment. `output/coach/videos/<video_id>/movement.npz` holds the whole body
+movement of each stroke (`stroke_analysis/movement.py`). Split training and test data by `player`.
+No model is trained yet. `output/coach/` contains videos of people: it is not committed, do not share it.
+
 ## Blackboard architecture (`blackboard/`)
 `Controller` runs knowledge sources (`PoseEstimator` → `StrokeDetector` →
 `BiomechanicsAnalyzer` → `FeedbackGenerator`) as soon as their inputs are on the

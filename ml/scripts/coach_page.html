@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ro">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Note de antrenor</title>
+<style>
+:root{--bg:#0d0f10;--panel:#16191b;--raised:#1e2124;--line:#33383d;--text:#f4f5f6;--soft:#a9afb6;--accent:#b4e352;--warn:#f0b45a}
+*{box-sizing:border-box}
+body{font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--text);margin:0}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--raised);border:2px solid var(--line);border-radius:10px;padding:8px 12px}
+button{cursor:pointer}button:hover{border-color:#59616a}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true]{border-color:var(--accent);background:#2a331a}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:14px 20px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0 auto 0 0;align-self:center}
+label.field{display:grid;gap:4px;font-size:13px;color:var(--soft)}
+label.field input,label.field select{font-size:16px;color:var(--text)}
+#dots{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px}
+#dots button{width:34px;height:34px;padding:0;font-size:13px;border-radius:8px}
+#dots button.done{background:var(--accent);color:#10130a;border-color:var(--accent)}
+#dots button.partial{border-color:var(--warn)}
+#dots button.here{outline:3px solid var(--text)}
+#dots i{width:1px;background:var(--line);margin:0 6px}
+main{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;gap:24px;padding:8px 20px 90px}
+#watch{position:sticky;top:12px;align-self:start;display:grid;gap:10px}
+video{width:100%;max-height:calc(100vh - 480px);min-height:220px;background:#000;border-radius:12px;object-fit:contain}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h2{font-size:17px;margin:0 0 8px}h3{font-size:15px;margin:0}
+section{margin-bottom:22px}
+.group{background:var(--panel);border-radius:12px;padding:12px;margin-top:10px}
+.group .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.group .top button{font-size:13px;padding:4px 10px}
+.chip[data-level="1"]{border-color:var(--warn);background:#33291a}
+.chip[data-level="2"]{border-color:var(--warn);background:var(--warn);color:#1b1305}
+.verdict button{flex:1;padding:14px;font-weight:600}
+small,.hint{color:var(--soft);font-size:14px}
+#problem{color:var(--warn);min-height:1.4em}
+textarea{width:100%;min-height:72px}
+#search{width:100%}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+footer #problem{margin-right:auto}
+.primary{background:var(--accent);color:#10130a;border-color:var(--accent);font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:850px){main{grid-template-columns:1fr}#watch{position:static}video{max-height:48vh;min-height:0}}
+</style>
+<header>
+  <h1>Note de antrenor</h1>
+  <label class="field">Antrenor (inițiale)<input id="coach" size="8" autocomplete="off"></label>
+  <button id="load">Încarcă note salvate</button><input id="file" type="file" accept=".json" hidden>
+  <button id="save" class="primary">Salvează notele</button>
+</header>
+<nav id="dots" aria-label="Lovituri"></nav>
+<main>
+  <div id="watch">
+    <strong id="title"></strong>
+    <video id="video" loop muted playsinline></video>
+    <div class="row">
+      <button id="play">Pauză</button>
+      <button id="back" aria-label="Un cadru înapoi">◀ cadru</button><button id="step" aria-label="Un cadru înainte">cadru ▶</button>
+      <span class="row" id="speeds"></span>
+    </div>
+    <div class="row">
+      <label class="field">Jucător (cod, ex. J1)<input id="player" size="8" autocomplete="off"></label>
+      <label class="field">Nivel<select id="level"><option value="">alege</option><option value="beginner">începător</option><option value="intermediate">intermediar</option><option value="advanced">avansat</option></select></label>
+    </div>
+    <small>Folosește un cod, nu numele jucătorului. Taste: spațiu = pauză, săgeți = cadru cu cadru, N = următoarea.</small>
+  </div>
+  <div id="form">
+    <section><h2>Cum e lovitura?</h2><div class="row verdict" id="verdict"></div></section>
+    <div id="details">
+      <section><h2>Ce lovitură este?</h2><div class="row" id="types"></div>
+        <div class="row" id="hands" style="margin-top:8px"></div></section>
+      <section id="faultsSection"><h2>Ce trebuie reparat?</h2>
+        <p class="hint">Un clic = puțin, două clicuri = mult, trei clicuri = șterge. Ce rămâne nemarcat înseamnă că e în regulă. Dacă nu poți vedea o zonă, apasă „Nu se vede”.</p>
+        <div class="row"><input id="search" placeholder="Caută sau scrie o problemă care lipsește"></div>
+        <div class="row" style="margin-top:8px"><button id="add" hidden></button></div>
+        <div id="groups"></div></section>
+      <section id="mainSection"><h2>Ce ar trebui reparat primul?</h2><div class="row" id="main"></div></section>
+      <section><h2>Ce i-ai spune jucătorului?</h2>
+        <textarea id="comment" placeholder="Opțional, cu cuvintele tale. De exemplu: lovește mingea în fața piciorului stâng."></textarea></section>
+    </div>
+  </div>
+</main>
+<footer><span id="problem" role="status"></span><button id="prev">← Înapoi</button><button id="next" class="primary">Următoarea →</button></footer>
+<script>
+const {strokes:S,vocabulary:V}=__DATA__,KEY='ptc-coach-labels-v1',$=i=>document.getElementById(i);
+const fresh=()=>({coach:'',players:{},labels:{},custom:[]});
+let D=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'{}')),i=0;
+const MATCH_MS=200;
+const keyOf=s=>s.video_id+'@'+s.contact_ms;
+const blank=()=>({verdict:'',stroke_type:'',hands:'',faults:{},custom:{},main:'',unseen:[],comment:''});
+const cur=()=>D.labels[keyOf(S[i])]??=blank();
+const store=()=>localStorage.setItem(KEY,JSON.stringify(D));
+const faultById=Object.fromEntries(V.faults.map(f=>[f.id,f]));
+const plain=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function el(tag,text,props={}){const e=document.createElement(tag);e.textContent=text;return Object.assign(e,props)}
+function toggle(text,on,click){const b=el('button',text,{onclick:click});b.setAttribute('aria-pressed',on);return b}
+
+// What is still missing before this stroke can be used; '' when complete.
+function missing(s){
+  const l=D.labels[keyOf(s)],p=D.players[s.video_id]||{};
+  if(!l||!l.verdict)return 'Alege întâi cum e lovitura.';
+  if(!p.player)return 'Scrie codul jucătorului, sub video.';
+  if(l.verdict==='not_a_stroke'||l.verdict==='unclear')return '';
+  if(!l.stroke_type)return 'Alege ce lovitură este.';
+  const n=Object.keys(l.faults).length+Object.keys(l.custom).length;
+  if(l.verdict==='needs_work'&&!n)return 'Marchează cel puțin o problemă.';
+  if(n>1&&!l.main)return 'Alege ce ar trebui reparat primul.';
+  return '';
+}
+function dots(){
+  const n=$('dots');n.replaceChildren();let last=null;
+  S.forEach((s,k)=>{
+    if(last!==null&&s.video_id!==last)n.append(document.createElement('i'));last=s.video_id;
+    const l=D.labels[keyOf(s)],b=el('button',k+1,{onclick:()=>go(k)}),done=!missing(s);
+    b.className=(done?'done':l&&l.verdict?'partial':'')+(k===i?' here':'');
+    b.setAttribute('aria-label',`Lovitura ${k+1}${done?', notată':l&&l.verdict?', incompletă':''}`);n.append(b)});
+}
+const allowed=(l,f)=>f.strokes.includes(l.stroke_type);
+function cleanUp(l){ // a changed stroke type can hide faults that no longer apply
+  for(const id of Object.keys(l.faults))if(!allowed(l,faultById[id]))delete l.faults[id];
+  l.unseen=l.unseen.filter(g=>V.groups.find(x=>x.id===g).strokes.includes(l.stroke_type));
+  if(!l.stroke_type.startsWith('backhand_')||l.stroke_type==='backhand_volley')l.hands='';
+  fixMain(l);
+}
+const marks=l=>[...Object.keys(l.faults),...Object.keys(l.custom).map(t=>'custom:'+t)];
+function fixMain(l){if(!marks(l).includes(l.main))l.main=''}
+function chip(text,bag,id,l){
+  const level=bag[id]||0,b=el('button',text+(level?level===1?' · puțin':' · mult':''),{className:'chip'});
+  b.dataset.level=level;b.setAttribute('aria-pressed',level>0);
+  b.onclick=()=>{if(level===2)delete bag[id];else bag[id]=level+1;
+    const f=faultById[id];if(f&&bag===l.faults)l.unseen=l.unseen.filter(g=>g!==f.group);fixMain(l);change()};
+  return b}
+function form(){
+  const l=cur(),real=l.verdict==='good'||l.verdict==='needs_work';
+  $('verdict').replaceChildren(...[['good','E ok'],['needs_work','De lucrat'],['not_a_stroke','Nu e lovitură'],['unclear','Nu pot judeca']]
+    .map(([id,t])=>toggle(t,l.verdict===id,()=>{l.verdict=id;if(id==='not_a_stroke'||id==='unclear')Object.assign(l,{stroke_type:'',hands:'',faults:{},custom:{},main:'',unseen:[]});change()})));
+  $('details').hidden=!real;
+  $('types').replaceChildren(...V.stroke_types.map(t=>toggle(t.label,l.stroke_type===t.id,()=>{l.stroke_type=t.id;cleanUp(l);change()})));
+  const back=/^backhand_(topspin|flat|slice)$/.test(l.stroke_type);
+  $('hands').hidden=!back;
+  $('hands').replaceChildren(...[['one','O mână'],['two','Două mâini']].map(([id,t])=>toggle(t,l.hands===id,()=>{l.hands=id;change()})));
+  $('faultsSection').hidden=!l.stroke_type;
+  const q=plain($('search').value.trim()),box=$('groups');box.replaceChildren();
+  for(const g of V.groups){
+    if(!g.strokes.includes(l.stroke_type))continue;
+    const fs=V.faults.filter(f=>f.group===g.id&&allowed(l,f)&&(!q||plain(f.ro).includes(q)||l.faults[f.id]));
+    if(!fs.length)continue;
+    const d=el('div','',{className:'group'}),top=el('div','',{className:'top'}),hidden=l.unseen.includes(g.id);
+    top.append(el('h3',g.label),toggle('Nu se vede',hidden,()=>{
+      if(hidden)l.unseen=l.unseen.filter(x=>x!==g.id);
+      else{l.unseen.push(g.id);for(const f of V.faults)if(f.group===g.id)delete l.faults[f.id];fixMain(l)}change()}));
+    d.append(top);
+    if(!hidden){const r=el('div','',{className:'row'});r.append(...fs.map(f=>chip(f.ro,l.faults,f.id,l)));d.append(r)}
+    box.append(d)}
+  const own=D.custom.filter(t=>!q||plain(t).includes(q)||l.custom[t]);
+  if(own.length){const d=el('div','',{className:'group'}),r=el('div','',{className:'row'});
+    r.append(...own.map(t=>chip(t,l.custom,t,l)));d.append(el('h3','Adăugate de tine',{style:'margin-bottom:8px'}),r);box.append(d)}
+  const text=$('search').value.trim(),known=[...V.faults.map(f=>f.ro),...D.custom].some(t=>plain(t)===plain(text));
+  $('add').hidden=!text||known;$('add').textContent=`Adaugă „${text}”`;
+  const marked=[...Object.keys(l.faults).map(f=>[f,faultById[f].ro]),...Object.keys(l.custom).map(t=>['custom:'+t,t])];
+  $('mainSection').hidden=marked.length<2;
+  $('main').replaceChildren(...marked.map(([id,t])=>toggle(t,l.main===id,()=>{l.main=id;change()})));
+}
+function change(){
+  // Redrawing replaces the buttons, so give the keyboard its place back.
+  const a=document.activeElement,host=a?.closest('[id]:not(button)')?.id,at=host&&a.tagName==='BUTTON'?[...$(host).querySelectorAll('button')].indexOf(a):-1;
+  store();form();dots();$('problem').textContent='';
+  if(at>=0)$(host).querySelectorAll('button')[at]?.focus({preventScroll:true})}
+function go(k){
+  i=Math.min(S.length-1,Math.max(0,k));const s=S[i],p=D.players[s.video_id]||{};
+  const same=S.filter(x=>x.video_id===s.video_id);
+  $('title').textContent=`Lovitura ${i+1} din ${S.length} · clipul ${new Set(S.slice(0,i+1).map(x=>x.video_id)).size}, lovitura ${same.indexOf(s)+1}`;
+  const v=$('video');v.src=s.clip;v.playbackRate=rate;v.play().catch(()=>{});
+  $('player').value=p.player||'';$('level').value=p.level||'';$('search').value='';$('comment').value=cur().comment;
+  form();dots();$('problem').textContent=''}
+let rate=.5;
+function speeds(){$('speeds').replaceChildren(...[[.1,'foarte încet'],[.5,'încet'],[1,'normal']].map(([r,t])=>toggle(t,rate===r,()=>{rate=r;$('video').playbackRate=r;speeds()})))}
+function frame(d){const v=$('video');v.pause();v.currentTime=Math.min(v.duration||0,Math.max(0,v.currentTime+d/S[i].fps))}
+function play(){const v=$('video');v.paused?v.play():v.pause()}
+$('video').onplay=()=>$('play').textContent='Pauză';$('video').onpause=()=>$('play').textContent='Pornește';
+$('play').onclick=play;$('back').onclick=()=>frame(-1);$('step').onclick=()=>frame(1);
+function next(){const m=missing(S[i]);if(m&&cur().verdict){$('problem').textContent=m;return}
+  if(i===S.length-1){const left=S.filter(missing).length;$('problem').textContent=left?`Mai sunt ${left} lovituri nenotate.`:'Gata, toate sunt notate. Apasă „Salvează notele”.';return}go(i+1)}
+$('next').onclick=next;$('prev').onclick=()=>go(i-1);
+$('search').oninput=form;
+$('add').onclick=()=>{const t=$('search').value.trim();if(!t)return;D.custom.push(t);cur().custom[t]=1;fixMain(cur());$('search').value='';change()};
+$('search').onkeydown=e=>{if(e.key==='Enter'&&!$('add').hidden)$('add').click()};
+$('comment').oninput=e=>{cur().comment=e.target.value;store()};
+$('coach').value=D.coach;$('coach').oninput=e=>{D.coach=e.target.value.trim();store()};
+function player(){D.players[S[i].video_id]={player:$('player').value.trim().toUpperCase(),level:$('level').value};store();dots()}
+$('player').oninput=player;$('level').onchange=player;
+onkeydown=e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='ArrowRight'){e.preventDefault();frame(1)}else if(e.key==='ArrowLeft'){e.preventDefault();frame(-1)}
+  else if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();play()}else if(e.key==='n'||e.key==='N')next()};
+$('save').onclick=()=>{
+  if(!D.coach){$('problem').textContent='Scrie inițialele antrenorului, sus.';$('coach').focus();return}
+  const done=S.filter(s=>!missing(s)),p=s=>D.players[s.video_id];
+  if(!done.length){$('problem').textContent='Nu e nicio lovitură notată complet.';return}
+  const out={version:1,coach:D.coach,saved_at:new Date().toISOString(),custom_faults:D.custom,
+    labels:done.map(s=>({video_id:s.video_id,source:s.source,stroke_number:s.stroke_number,contact_ms:s.contact_ms,player:p(s).player,level:p(s).level||'',...D.labels[keyOf(s)],
+      main:D.labels[keyOf(s)].main||marks(D.labels[keyOf(s)])[0]||''}))};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:'application/json'}));
+  a.download=`coach_labels_${D.coach.replace(/[^\w-]+/g,'_')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);
+  const left=S.length-done.length;$('problem').textContent=`${done.length} lovituri salvate în Downloads${left?`, ${left} încă nenotate`:''}.`};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  try{
+    const f=JSON.parse(await e.target.files[0].text());if(f.version!==1||!Array.isArray(f.labels))throw 0;
+    const has=S.some(s=>D.labels[keyOf(s)]?.verdict);
+    if(has&&!confirm('Notele din fișier le înlocuiesc pe cele de aici pentru aceleași lovituri. Continui?'))return;
+    let n=0;D.coach=f.coach||D.coach;$('coach').value=D.coach;
+    for(const {video_id,contact_ms,player,level,source,stroke_number,...l} of f.labels){
+      const s=S.filter(x=>x.video_id===video_id).sort((a,b)=>Math.abs(a.contact_ms-contact_ms)-Math.abs(b.contact_ms-contact_ms))[0];
+      if(!s||Math.abs(s.contact_ms-contact_ms)>MATCH_MS)continue;
+      l.faults=Object.fromEntries(Object.entries(l.faults||{}).filter(([id])=>faultById[id]));
+      D.labels[keyOf(s)]=Object.assign(blank(),l);D.players[video_id]={player,level};n++}
+    D.custom=[...new Set([...D.custom,...(f.custom_faults||[])])];store();go(i);$('problem').textContent=`${n} note încărcate.`;
+  }catch{$('problem').textContent='Fișierul nu conține note salvate de această pagină.'}finally{e.target.value=''}};
+speeds();go(Math.max(0,S.findIndex(missing)));
+</script>
+</html>
