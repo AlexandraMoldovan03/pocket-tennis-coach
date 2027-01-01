@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { CONTACT_SOURCE_TEXT, MEASUREMENTS, formatMeasurement, formatRange, unitText } from '../features/analysis/measurements';
+import { STROKE_KIND_PRESENTATION } from '../features/analysis/strokeKinds';
 import { STROKE_CHECK_PRESENTATION } from '../features/analysis/strokeCheckPresentation';
 import type { StrokeCheck, StrokeConfidence, StrokeRacket, SwingResult } from '../features/analysis/types';
 import { colors } from '../theme/colors';
@@ -59,6 +60,13 @@ export function SwingCard({ swing, racket, check, confidence, onReplay }: SwingC
       </View>
       {swing.contactSource && <Text style={styles.source}>{CONTACT_SOURCE_TEXT[swing.contactSource]}</Text>}
       <View style={styles.badges}>
+        {swing.strokeKind && (
+          <StatusBadge
+            label={STROKE_KIND_PRESENTATION[swing.strokeKind].label}
+            icon={STROKE_KIND_PRESENTATION[swing.strokeKind].icon}
+            tone={swing.strokeKind === 'forehand' ? 'accent' : 'neutral'}
+          />
+        )}
         <ConfidenceBadge confidence={confidence} />
         {badge ? <StatusBadge label={badge.label} icon={badge.icon} tone={badge.tone} /> : null}
       </View>

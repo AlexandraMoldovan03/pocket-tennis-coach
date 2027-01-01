@@ -72,6 +72,11 @@ def _low_confidence(board: Blackboard) -> set[int]:
     return {c.number for c in board.stroke_confidence or [] if c.level == "low"}
 
 
+def _not_forehands(board: Blackboard) -> dict[int, str]:
+    """Number → kind of the strokes the forehand rules do not apply to."""
+    return {t.number: t.kind for t in board.stroke_turns or [] if t.kind != "forehand"}
+
+
 def _strokes_label(numbers: list[int]) -> str:
     joined = ", ".join(f"#{n}" for n in numbers)
     return f"Stroke {joined}" if len(numbers) == 1 else f"Strokes {joined}"
@@ -80,7 +85,7 @@ def _strokes_label(numbers: list[int]) -> str:
 class FeedbackGenerator(KnowledgeSource):
     name = "FeedbackGenerator"
     requires = frozenset({"metrics", "video_metadata", "pose_frames", "camera_view", "stroke_checks",
-                          "stroke_confidence", "racket"})
+                          "stroke_confidence", "racket", "stroke_turns"})
     produces = frozenset({"feedback"})
 
     def __init__(self, thresholds: FeedbackThresholds | None = None) -> None:
@@ -90,9 +95,10 @@ class FeedbackGenerator(KnowledgeSource):
         assert board.metrics is not None
         items: list[FeedbackItem] = []
         # Strokes with low confidence are left out of every technique rule: their
-        # values would change the medians without being reliable themselves.
-        low = _low_confidence(board)
-        reliable = [m for m in board.metrics if m.swing.number not in low]
+        # values would change the medians without being reliable themselves. The
+        # rules are written for forehands, so other strokes are left out too.
+        excluded = _low_confidence(board) | _not_forehands(board).keys()
+        reliable = [m for m in board.metrics if m.swing.number not in excluded]
         items += self._technique(reliable, board.config.dominant_hand)
         items += self._racket_path(board)
         items += self._consistency(reliable)
@@ -179,10 +185,10 @@ class FeedbackGenerator(KnowledgeSource):
 
     def _racket_values(self, board: Blackboard, attribute: str) -> list[tuple[int, float]]:
         """One racket value per stroke, leaving out strokes whose wrist was
-        hidden before contact (their contact, and so the window, may be wrong)
-        and any other stroke with low confidence."""
+        hidden before contact (their contact, and so the window, may be wrong),
+        any other stroke with low confidence and strokes that are not forehands."""
         hidden = {c.number for c in board.stroke_checks or [] if c.status == "wrist_hidden"}
-        hidden |= _low_confidence(board)
+        hidden |= _low_confidence(board) | _not_forehands(board).keys()
         racket: list[StrokeRacket] = board.racket or []
         return [(r.number, float(getattr(r, attribute))) for r in racket
                 if r.number not in hidden and getattr(r, attribute) is not None]
@@ -344,6 +350,7 @@ class FeedbackGenerator(KnowledgeSource):
                     basis="measurement_quality",
                 ))
 
+        items += self._other_strokes(board)
         items += self._stroke_checks(board)
         items += self._low_confidence_strokes(board)
 
@@ -363,6 +370,29 @@ class FeedbackGenerator(KnowledgeSource):
                     basis="measurement_quality",
                 ))
         return items
+
+    def _other_strokes(self, board: Blackboard) -> list[FeedbackItem]:
+        others = _not_forehands(board)
+        if not others:
+            return []
+        backhands = [n for n, kind in others.items() if kind == "backhand"]
+        unclear = [n for n, kind in others.items() if kind == "unclassified"]
+        parts = []
+        if backhands:
+            parts.append(f"{_strokes_label(backhands)}: recognised as "
+                         f"{'a backhand' if len(backhands) == 1 else 'backhands'}.")
+        if unclear:
+            parts.append(f"{_strokes_label(unclear)}: not recognised as a forehand or a backhand. This can be "
+                         f"a serve, a movement without a hit, or an arm that was hard to see.")
+        return [FeedbackItem(
+            id="strokes_not_forehand",
+            category="data_quality",
+            title="Only forehands get technique feedback",
+            message=" ".join(parts) + " The technique rules are written for forehands, so "
+                    + ("this stroke is" if len(others) == 1 else "these strokes are") + " left out of them.",
+            evidence={"strokes": list(others), "backhand": backhands, "unclassified": unclear},
+            basis="heuristic_threshold",
+        )]
 
     def _stroke_checks(self, board: Blackboard) -> list[FeedbackItem]:
         checks = board.stroke_checks or []

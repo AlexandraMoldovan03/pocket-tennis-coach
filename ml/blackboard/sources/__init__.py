@@ -9,6 +9,7 @@ from .racket import RacketTracker
 from .reference import ReferenceComparator
 from .stroke_check import StrokeVerifier
 from .stroke_detector import StrokeDetector
+from .stroke_type import StrokeClassifier
 
 __all__ = [
     "BiomechanicsAnalyzer",
@@ -20,6 +21,7 @@ __all__ = [
     "PoseEstimator",
     "RacketTracker",
     "ReferenceComparator",
+    "StrokeClassifier",
     "StrokeDetector",
     "StrokeKinematics",
     "StrokeVerifier",

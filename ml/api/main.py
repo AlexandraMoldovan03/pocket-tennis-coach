@@ -35,6 +35,7 @@ from stroke_analysis.confidence import confidence_from_result
 from stroke_analysis.curves import StrokeCurve
 from stroke_analysis.drills import drill_for
 from stroke_analysis.pose_track import build_pose_track
+from stroke_analysis.stroke_type import StrokeKind, forehand_swings
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,10 @@ class SwingResult(BaseModel):
     contact_source: Literal["sound_and_motion", "motion"] | None = None
     elbow_angle_range_deg: tuple[float, float] | None = None
     shoulder_hip_separation_range_deg: tuple[float, float] | None = None
+    # Added with stroke classification; None for older sessions. Backhand has
+    # not been checked on real backhands (see stroke_analysis.stroke_type).
+    stroke_kind: StrokeKind | None = None
+    arm_turn_deg: float | None = None
 
 
 class DrillResult(BaseModel):
@@ -357,6 +362,7 @@ def analysis_response(board: Blackboard, processing_ms: float) -> AnalysisRespon
     video_metadata = board.video_metadata
     assert video_metadata is not None and board.metrics is not None and board.feedback is not None
     sources = {contact.number: contact.source for contact in board.contacts or []}
+    turns = {turn.number: turn for turn in board.stroke_turns or []}
     return AnalysisResponse(
         stroke_type=board.config.stroke_type,
         video=VideoInfo(
@@ -381,6 +387,8 @@ def analysis_response(board: Blackboard, processing_ms: float) -> AnalysisRespon
                 contact_source=sources.get(m.swing.number),
                 elbow_angle_range_deg=_round_range(m.elbow_angle_range_deg),
                 shoulder_hip_separation_range_deg=_round_range(m.shoulder_hip_separation_range_deg),
+                stroke_kind=turns[m.swing.number].kind if m.swing.number in turns else None,
+                arm_turn_deg=_round(turns[m.swing.number].arm_turn_deg) if m.swing.number in turns else None,
             )
             for m in board.metrics
         ],
@@ -462,7 +470,7 @@ def create_analysis(
 
 def _summary(session: StoredSession) -> SessionSummary:
     swings = session.result["swings"]
-    speeds = [swing["peak_wrist_speed_mps_est"] for swing in swings]
+    speeds = [swing["peak_wrist_speed_mps_est"] for swing in forehand_swings(session.result)]
     median_speed = statistics.median(speeds) if speeds else None
     return SessionSummary(
         id=session.id,
@@ -566,11 +574,10 @@ def compare_with_reference_session(
     if session == reference:
         raise HTTPException(400, "Choose a reference different from the session.")
     player, model = _get_session(store, session), _get_session(store, reference)
-    curves = [StrokeCurve.from_dict(item) for item in player.result.get("stroke_curves") or []]
-    reference_curves = [StrokeCurve.from_dict(item) for item in model.result.get("stroke_curves") or []]
+    curves, reference_curves = _forehand_curves(player), _forehand_curves(model)
     if not curves or not reference_curves:
         raise HTTPException(
-            409, "One of the sessions has no stroke curves (no strokes, or analysed before this feature). "
+            409, "One of the sessions has no stroke curves (no forehands, or analysed before this feature). "
                  "Analyse that video again.")
     try:
         board = compare_with_reference(curves, reference_curves)
@@ -584,6 +591,12 @@ def compare_with_reference_session(
     )
     return ReferenceComparisonResponse(
         session=_summary(player), reference=_summary(model), warnings=warnings, **board.reference_comparison)
+
+
+def _forehand_curves(session: StoredSession) -> list[StrokeCurve]:
+    numbers = {swing["number"] for swing in forehand_swings(session.result)}
+    curves = [StrokeCurve.from_dict(item) for item in session.result.get("stroke_curves") or []]
+    return [curve for curve in curves if curve.number in numbers]
 
 
 def _round_range(value: tuple[float, float] | None) -> tuple[float, float] | None:

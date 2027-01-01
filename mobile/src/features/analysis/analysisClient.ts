@@ -15,6 +15,7 @@ import type {
   KeyMomentKind,
   PoseTrack,
   StrokeKeyFrames,
+  StrokeKind,
   StrokeCheck,
   StrokeCheckStatus,
   StrokeRacket,
@@ -69,6 +70,7 @@ type ApiSwing = {
   contact_source?: unknown;
   elbow_angle_range_deg?: unknown;
   shoulder_hip_separation_range_deg?: unknown;
+  stroke_kind?: unknown;
 };
 
 export type ApiResponse = {
@@ -314,6 +316,8 @@ function toRange(raw: unknown): ValueRange | null {
   return low === null || high === null ? null : { low, high };
 }
 
+const STROKE_KINDS: readonly StrokeKind[] = ['forehand', 'backhand', 'unclassified'];
+
 function toSwing(swing: ApiSwing): SwingResult {
   return {
     number: swing.number,
@@ -329,6 +333,7 @@ function toSwing(swing: ApiSwing): SwingResult {
       swing.contact_source === 'sound_and_motion' || swing.contact_source === 'motion' ? swing.contact_source : null,
     elbowAngleRangeDeg: toRange(swing.elbow_angle_range_deg),
     shoulderHipSeparationRangeDeg: toRange(swing.shoulder_hip_separation_range_deg),
+    strokeKind: STROKE_KINDS.find((kind) => kind === swing.stroke_kind) ?? null,
   };
 }
 

@@ -13,6 +13,8 @@ from __future__ import annotations
 import statistics
 from typing import Any
 
+from stroke_analysis.stroke_type import forehand_swings
+
 # (field in the stored swing, label, unit)
 METRICS: tuple[tuple[str, str, str], ...] = (
     ("peak_wrist_speed_mps_est", "Peak wrist speed", "m/s"),
@@ -67,7 +69,7 @@ def _warnings(baseline: dict[str, Any], current: dict[str, Any]) -> list[dict[st
     if min(counts) < MIN_STROKES:
         warnings.append({
             "id": "few_strokes",
-            "message": f"One session has fewer than {MIN_STROKES} strokes; medians may not be representative.",
+            "message": f"One session has fewer than {MIN_STROKES} forehands; medians may not be representative.",
         })
     old_video, new_video = baseline["video"], current["video"]
     if (old_video.get("width"), old_video.get("height")) != (new_video.get("width"), new_video.get("height")):
@@ -88,6 +90,8 @@ def _warnings(baseline: dict[str, Any], current: dict[str, Any]) -> list[dict[st
 
 def reference_warnings(session: dict[str, Any], reference: dict[str, Any]) -> list[dict[str, str]]:
     """Recording differences that matter when comparing with a reference."""
+    session = {**session, "swings": forehand_swings(session)}
+    reference = {**reference, "swings": forehand_swings(reference)}
     warnings: list[dict[str, str]] = [{
         "id": "same_hand",
         "message": "The comparison assumes both players hit with the same hand.",
@@ -100,7 +104,7 @@ def reference_warnings(session: dict[str, Any], reference: dict[str, Any]) -> li
     if len(reference["swings"]) < MIN_STROKES:
         warnings.append({
             "id": "few_reference_strokes",
-            "message": f"The reference has fewer than {MIN_STROKES} strokes, so its template may not be typical.",
+            "message": f"The reference has fewer than {MIN_STROKES} forehands, so its template may not be typical.",
         })
     old_fps, new_fps = float(reference["video"].get("fps") or 0), float(session["video"].get("fps") or 0)
     if old_fps > 0 and new_fps > 0 and abs(new_fps - old_fps) / old_fps > FPS_RELATIVE_TOLERANCE:
@@ -167,7 +171,10 @@ def _feedback_titles(result: dict[str, Any]) -> dict[str, str]:
 
 
 def compare_results(baseline: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
-    """Compare two analysis results in the API format (`current` is the newer one)."""
+    """Compare two analysis results in the API format (`current` is the newer one).
+    Only forehands are compared; see `forehand_swings` for older sessions."""
+    baseline = {**baseline, "swings": forehand_swings(baseline)}
+    current = {**current, "swings": forehand_swings(current)}
     metrics = []
     for key, label, unit in METRICS:
         old = _stats(baseline["swings"], key)

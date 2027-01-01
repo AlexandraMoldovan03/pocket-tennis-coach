@@ -9,6 +9,7 @@ from blackboard import AnalysisConfig, analyze_pose_frames
 from blackboard.sources.feedback import FeedbackGenerator
 from blackboard.sources.pose_estimator import series_from_frame_poses
 from stroke_analysis.confidence import confidence_from_result, stroke_confidence
+from stroke_analysis.stroke_type import StrokeTurn
 from tests.synthetic import synthetic_frame_poses
 
 
@@ -51,6 +52,8 @@ class LowConfidenceFeedbackTest(unittest.TestCase):
             replace(c, score=20 if c.number in low else 90, level="low" if c.number in low else "high")
             for c in board.stroke_confidence
         ]
+        # The synthetic hand slides sideways; here only the confidence matters.
+        board.stroke_turns = [StrokeTurn(c.number, "forehand", 150.0) for c in board.stroke_confidence]
         return {item.id: item for item in FeedbackGenerator().contribute(board)["feedback"]}
 
     def test_low_strokes_are_left_out_of_the_rules(self) -> None:

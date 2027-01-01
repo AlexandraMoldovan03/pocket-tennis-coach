@@ -6,6 +6,9 @@ import type { StrokeType } from '../video/types';
 // The sound of the hit near the fastest wrist movement, or that movement alone.
 export type ContactSource = 'sound_and_motion' | 'motion';
 
+// 'unclassified' covers serves, movements without a hit and arms that were hard to see.
+export type StrokeKind = 'forehand' | 'backhand' | 'unclassified';
+
 export type ValueRange = { low: number; high: number };
 
 export type SwingResult = {
@@ -25,6 +28,8 @@ export type SwingResult = {
   // Timing only: the error of the pose model is not included.
   elbowAngleRangeDeg: ValueRange | null;
   shoulderHipSeparationRangeDeg: ValueRange | null;
+  // Null for results saved before strokes were classified.
+  strokeKind: StrokeKind | null;
 };
 
 export type FeedbackBasis = 'within_session' | 'heuristic_threshold' | 'measurement_quality';

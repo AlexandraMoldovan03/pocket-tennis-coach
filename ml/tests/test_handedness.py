@@ -7,9 +7,11 @@ import unittest
 import numpy as np
 
 from blackboard import AnalysisConfig, analyze_pose_frames
+from blackboard.sources import FeedbackGenerator
 from blackboard.sources.pose_estimator import series_from_frame_poses
 from stroke_analysis.handedness import _SWAP, for_racket_hand
 from stroke_analysis.landmarks import LandmarkSeries
+from stroke_analysis.stroke_type import StrokeTurn
 from tests.synthetic import synthetic_frame_poses
 
 
@@ -43,7 +45,10 @@ class HandednessTest(unittest.TestCase):
 
     def test_knee_message_names_the_racket_side(self) -> None:
         left = analyze_pose_frames(mirrored(self.series), AnalysisConfig(dominant_hand="left"))
-        knee = next(item for item in left.feedback if item.id.startswith("knee_bend"))
+        # The synthetic hand slides sideways, which is not a forehand.
+        left.stroke_turns = [StrokeTurn(m.swing.number, "forehand", 150.0) for m in left.metrics]
+        feedback = FeedbackGenerator().contribute(left)["feedback"]
+        knee = next(item for item in feedback if item.id.startswith("knee_bend"))
         self.assertIn("left knee", knee.message)
 
 

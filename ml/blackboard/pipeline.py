@@ -18,14 +18,15 @@ from .sources import (
     PoseEstimator,
     RacketTracker,
     ReferenceComparator,
+    StrokeClassifier,
     StrokeDetector,
     StrokeKinematics,
     StrokeVerifier,
 )
 
 GOAL = frozenset({
-    "video_metadata", "pose_frames", "strokes", "contacts", "camera_view", "stroke_curves", "key_frames", "racket",
-    "stroke_checks", "stroke_confidence", "metrics", "feedback",
+    "video_metadata", "pose_frames", "strokes", "contacts", "stroke_turns", "camera_view", "stroke_curves", "key_frames",
+    "racket", "stroke_checks", "stroke_confidence", "metrics", "feedback",
 })
 REFERENCE_GOAL = frozenset({"reference_comparison"})
 
@@ -36,6 +37,7 @@ def build_controller(goal: frozenset[str] = GOAL) -> Controller:
             PoseEstimator(),
             StrokeDetector(),
             ContactEstimator(),
+            StrokeClassifier(),
             CameraViewEstimator(),
             StrokeKinematics(),
             KeyFrameExtractor(),

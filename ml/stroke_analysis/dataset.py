@@ -21,12 +21,12 @@ COACH_LABELS = ("good", "needs_work", "not_a_stroke")
 
 FIELDNAMES = [
     # Where the stroke is, so a coach can find it in the video.
-    "video_id", "source", "stroke_number", "contact_ms", "contact_source", "stroke_type", "dominant_hand", "video_fps",
+    "video_id", "source", "stroke_number", "contact_ms", "contact_source", "stroke_type", "stroke_kind", "dominant_hand", "video_fps",
     # Features.
     "elbow_angle_at_impact_deg", "elbow_angle_min_deg", "elbow_angle_max_deg",
     "shoulder_hip_separation_at_impact_deg", "max_shoulder_hip_separation_deg",
     "min_knee_angle_deg", "peak_wrist_speed_mps_est", "forward_swing_ms", "follow_through_ms",
-    "racket_tip_drop_bh", "racket_rise_bh",
+    "racket_tip_drop_bh", "racket_rise_bh", "arm_turn_deg",
     "camera_view", "camera_yaw_deg",
     # How reliable they are.
     "verification_status", "racket_detection_rate", "wrist_hidden_ms",
@@ -60,6 +60,7 @@ def stroke_rows(result: dict[str, Any], video_id: str, source: str, stroke_type:
             "contact_ms": swing["impact_ms"],
             "contact_source": swing.get("contact_source"),
             "stroke_type": stroke_type,
+            "stroke_kind": swing.get("stroke_kind"),
             "dominant_hand": result.get("dominant_hand", "right"),
             "video_fps": result["video"]["fps"],
             "elbow_angle_at_impact_deg": swing["elbow_angle_at_impact_deg"],
@@ -73,6 +74,7 @@ def stroke_rows(result: dict[str, Any], video_id: str, source: str, stroke_type:
             "follow_through_ms": swing["follow_through_ms"],
             "racket_tip_drop_bh": tracked.get("tip_drop_bh"),
             "racket_rise_bh": tracked.get("rise_bh"),
+            "arm_turn_deg": swing.get("arm_turn_deg"),
             "camera_view": view.get("view"),
             "camera_yaw_deg": view.get("torso_yaw_deg"),
             "verification_status": check.get("status"),

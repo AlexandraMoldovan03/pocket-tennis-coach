@@ -186,14 +186,14 @@ class ControllerTest(unittest.TestCase):
         board = analyze_pose_frames(_series(), AnalysisConfig())
         self.assertTrue(GOAL <= board.available())
         self.assertEqual([entry.source for entry in board.history],
-                         ["StrokeDetector", "ContactEstimator", "CameraViewEstimator", "StrokeKinematics",
+                         ["StrokeDetector", "ContactEstimator", "StrokeClassifier", "CameraViewEstimator", "StrokeKinematics",
                           "KeyFrameExtractor", "RacketTracker", "StrokeVerifier",
                           "BiomechanicsAnalyzer", "FeedbackGenerator"])
         self.assertEqual(board.key_frames, [])  # no video, so no images
         self.assertEqual(board.racket, [])  # no video, so no racket
         self.assertTrue(all(c.status in ("unknown", "wrist_hidden") for c in board.stroke_checks))
         self.assertIsNone(board.reference_comparison)  # no reference was given
-        self.assertEqual(len(build_controller()._sources), 11)
+        self.assertEqual(len(build_controller()._sources), 12)
 
 
 if __name__ == "__main__":

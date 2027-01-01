@@ -9,12 +9,14 @@ import { ReferenceCard } from '../components/ReferenceCard';
 import { LowConfidenceWarning } from '../components/ConfidenceBadge';
 import { DataQualityRow } from '../components/results/DataQualityRow';
 import { MeasurementsSegment } from '../components/results/MeasurementsSegment';
+import { StrokeKindsSection } from '../components/results/StrokeKindsSection';
 import { StrokesSegment } from '../components/results/StrokesSegment';
 import { TakeawayList } from '../components/results/TakeawayList';
 import { StatTile } from '../components/StatTile';
 import { Button, Section, SegmentedControl, useReduceMotion, type SegmentOption } from '../components/ui';
 import { allLowConfidence } from '../features/analysis/confidencePresentation';
 import { groupOf, pickTakeaways } from '../features/analysis/feedbackPresentation';
+import { averageWristSpeed, summarizeStrokeKinds } from '../features/analysis/strokeKinds';
 import type { AnalysisResult } from '../features/analysis/types';
 import type { ReplayTarget } from '../features/replay/feedbackTarget';
 import { formatSessionDate } from '../features/sessions/formatSession';
@@ -74,8 +76,9 @@ export function ResultsScreen({
   );
   const takeaways = useMemo(() => pickTakeaways(feedback), [feedback]);
   const posePercent = video.frames > 0 ? Math.round((video.framesWithPose / video.frames) * 100) : null;
-  const averageSpeed =
-    swings.length > 0 ? swings.reduce((sum, swing) => sum + swing.peakWristSpeedMpsEst, 0) / swings.length : null;
+  const strokeKinds = useMemo(() => summarizeStrokeKinds(result), [result]);
+  // Movements that were not recognised as a stroke would pull the average down.
+  const averageSpeed = averageWristSpeed(swings.filter((swing) => swing.strokeKind !== 'unclassified'));
   const meta = [
     result.createdAt ? formatSessionDate(result.createdAt) : null,
     `${formatDuration(video.durationMs) ?? `${(video.durationMs / 1000).toFixed(1)} s`} clip`,
@@ -169,6 +172,8 @@ export function ResultsScreen({
       <Animated.View style={[styles.segment, { opacity: fade }]}>
         {segment === 'overview' && (
           <>
+            {strokeKinds && <StrokeKindsSection kinds={strokeKinds} />}
+
             {takeaways.length > 0 && (
               <Section
                 title="Key takeaways"
@@ -207,7 +212,7 @@ export function ResultsScreen({
 
       <Text style={styles.disclaimer}>
         Measurements are estimated by MediaPipe from a single 2D video. Contact is taken from the sound
-        of the hit when it is clear, otherwise from peak wrist speed; the ball is not tracked. A range under an angle
+        of the hit when it is clear, otherwise from peak wrist speed; the ball is not tracked. Forehand or backhand comes from the direction your racket arm turns around your body. A range under an angle
         shows how much it changes if contact was slightly earlier or later. Racket values come from a box detector, in % of body height in the image,
         so they depend on the camera angle (most reliable from the side). Feedback comes from fixed rules whose
         thresholds have not yet been validated by a coach.
