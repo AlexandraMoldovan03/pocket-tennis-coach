@@ -13,6 +13,7 @@ from blackboard.sources import (
     CameraViewEstimator,
     FeedbackGenerator,
     PoseEstimator,
+    ContactEstimator,
     StrokeDetector,
 )
 from blackboard.sources.pose_estimator import series_from_frame_poses
@@ -81,6 +82,7 @@ class KnowledgeSourceTest(unittest.TestCase):
         series = _series()
         board = Blackboard.from_landmarks(series, AnalysisConfig())
         board.write("StrokeDetector", StrokeDetector().contribute(board), 0)
+        board.write("ContactEstimator", ContactEstimator().contribute(board), 0)
         board.write("BiomechanicsAnalyzer", BiomechanicsAnalyzer().contribute(board), 0)
 
         expected_swings, _ = detect_swings(clean(series))
@@ -100,6 +102,7 @@ class FeedbackGeneratorTest(unittest.TestCase):
     def _board(self) -> Blackboard:
         board = Blackboard.from_landmarks(_series(), AnalysisConfig())
         board.write("StrokeDetector", StrokeDetector().contribute(board), 0)
+        board.write("ContactEstimator", ContactEstimator().contribute(board), 0)
         board.write("CameraViewEstimator", CameraViewEstimator().contribute(board), 0)
         board.write("BiomechanicsAnalyzer", BiomechanicsAnalyzer().contribute(board), 0)
         return board
@@ -183,14 +186,14 @@ class ControllerTest(unittest.TestCase):
         board = analyze_pose_frames(_series(), AnalysisConfig())
         self.assertTrue(GOAL <= board.available())
         self.assertEqual([entry.source for entry in board.history],
-                         ["StrokeDetector", "CameraViewEstimator", "StrokeKinematics",
+                         ["StrokeDetector", "ContactEstimator", "CameraViewEstimator", "StrokeKinematics",
                           "KeyFrameExtractor", "RacketTracker", "StrokeVerifier",
                           "BiomechanicsAnalyzer", "FeedbackGenerator"])
         self.assertEqual(board.key_frames, [])  # no video, so no images
         self.assertEqual(board.racket, [])  # no video, so no racket
         self.assertTrue(all(c.status in ("unknown", "wrist_hidden") for c in board.stroke_checks))
         self.assertIsNone(board.reference_comparison)  # no reference was given
-        self.assertEqual(len(build_controller()._sources), 10)
+        self.assertEqual(len(build_controller()._sources), 11)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from stroke_analysis.camera_view import CameraView
 from stroke_analysis.confidence import StrokeConfidence
+from stroke_analysis.contact import StrokeContact
 from stroke_analysis.curves import StrokeCurve
 from stroke_analysis.handedness import Hand, for_racket_hand
 from stroke_analysis.key_frames import StrokeKeyFrames
@@ -32,6 +33,7 @@ class AnalysisConfig:
     dominant_hand: Hand = "right"
     racket_wrist: int = RIGHT_WRIST
     min_pose_confidence: float = 0.5
+    use_audio: bool = True  # False times the contact by wrist speed only
 
 
 @dataclass(frozen=True)
@@ -89,7 +91,9 @@ class Blackboard:
     video_metadata: VideoMetadata | None = None
     pose_frames: LandmarkSeries | None = None
     smoothed_pose: LandmarkSeries | None = None
-    strokes: list[Swing] | None = None
+    stroke_candidates: list[Swing] | None = None  # impact at peak wrist speed
+    strokes: list[Swing] | None = None  # impact moved to the sound of the hit when it was clear
+    contacts: list[StrokeContact] | None = None
     peak_threshold_mps: float | None = None
     camera_view: CameraView | None = None
     stroke_curves: list[StrokeCurve] | None = None

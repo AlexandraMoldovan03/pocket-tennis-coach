@@ -313,7 +313,7 @@ export function ReplayScreen({ result, videoUri, target, onClose }: ReplayScreen
         ) : (
           <Text style={styles.note}>
             {poseTrack
-              ? 'The skeleton shows only joints the pose model saw clearly. Contact is estimated from peak wrist speed.'
+              ? 'The skeleton shows only joints the pose model saw clearly. Contact is an estimate.'
               : 'No skeleton was returned for this analysis, so only the video is shown.'}
           </Text>
         )}

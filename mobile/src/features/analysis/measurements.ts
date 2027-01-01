@@ -1,4 +1,4 @@
-import type { AnalysisResult, StrokeRacket, SwingResult } from './types';
+import type { AnalysisResult, ContactSource, StrokeRacket, SwingResult, ValueRange } from './types';
 
 // The per-stroke measurements the server returns, described for display.
 // This file only reads values the analysis already contains: it adds no
@@ -28,6 +28,8 @@ export type MeasurementDefinition = {
   digits: number;
   // This measurement for one stroke; null when it could not be measured.
   read: (swing: SwingResult, racket: StrokeRacket | null) => number | null;
+  // For values read at contact: what they would be if contact was slightly off.
+  readRange?: (swing: SwingResult) => ValueRange | null;
 };
 
 export const MEASUREMENT_GROUP_TITLES: Record<MeasurementGroup, string> = {
@@ -45,7 +47,7 @@ export const MEASUREMENTS: MeasurementDefinition[] = [
     unit: 'm/s',
     digits: 1,
     explanation:
-      'Fastest movement of the hitting wrist during the stroke. Contact is estimated at this moment; the scale comes from your body size in the image, so it is approximate.',
+      'Fastest movement of the hitting wrist during the stroke. The scale comes from your body size in the image, so it is approximate.',
     read: (swing) => swing.peakWristSpeedMpsEst,
   },
   {
@@ -56,6 +58,7 @@ export const MEASUREMENTS: MeasurementDefinition[] = [
     digits: 0,
     explanation: 'Angle at the elbow of the hitting arm at the estimated contact. 180° is a fully straight arm.',
     read: (swing) => swing.elbowAngleAtImpactDeg,
+    readRange: (swing) => swing.elbowAngleRangeDeg,
   },
   {
     id: 'min_knee_angle',
@@ -74,6 +77,7 @@ export const MEASUREMENTS: MeasurementDefinition[] = [
     digits: 0,
     explanation: 'How far the shoulder line is turned relative to the hip line at contact, seen in the 2D image.',
     read: (swing) => swing.shoulderHipSeparationAtImpactDeg,
+    readRange: (swing) => swing.shoulderHipSeparationRangeDeg,
   },
   {
     id: 'max_shoulder_hip',
@@ -176,6 +180,22 @@ export function formatMeasurement(value: number | null, definition: Pick<Measure
   // A true minus sign reads better than a hyphen next to a range dash.
   return value === null ? null : value.toFixed(definition.digits).replace(/^-/, '\u2212');
 }
+
+// "135–149" for a value read at contact; null when unknown or when both ends
+// round to the same number, which would add nothing.
+export function formatRange(range: ValueRange | null | undefined, definition: Pick<MeasurementDefinition, 'digits'>): string | null {
+  if (!range) {
+    return null;
+  }
+  const low = formatMeasurement(range.low, definition);
+  const high = formatMeasurement(range.high, definition);
+  return low === high ? null : `${low}\u2013${high}`;
+}
+
+export const CONTACT_SOURCE_TEXT: Record<ContactSource, string> = {
+  sound_and_motion: 'Contact from sound + movement',
+  motion: 'Contact from movement only, less exact',
+};
 
 // A non-breaking space keeps the unit on the same line as its number.
 export function unitText(unit: string): string {

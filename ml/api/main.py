@@ -82,6 +82,11 @@ class SwingResult(BaseModel):
     min_right_knee_angle_deg: float | None
     shoulder_hip_separation_at_impact_deg: float | None
     max_shoulder_hip_separation_deg: float | None
+    # Added with contact detection; None for older sessions. The ranges are
+    # (lowest, highest) within the time the contact may really have been.
+    contact_source: Literal["sound_and_motion", "motion"] | None = None
+    elbow_angle_range_deg: tuple[float, float] | None = None
+    shoulder_hip_separation_range_deg: tuple[float, float] | None = None
 
 
 class DrillResult(BaseModel):
@@ -351,6 +356,7 @@ def analysis_response(board: Blackboard, processing_ms: float) -> AnalysisRespon
     """The finished blackboard as the JSON the app receives."""
     video_metadata = board.video_metadata
     assert video_metadata is not None and board.metrics is not None and board.feedback is not None
+    sources = {contact.number: contact.source for contact in board.contacts or []}
     return AnalysisResponse(
         stroke_type=board.config.stroke_type,
         video=VideoInfo(
@@ -372,6 +378,9 @@ def analysis_response(board: Blackboard, processing_ms: float) -> AnalysisRespon
                 min_right_knee_angle_deg=_round(m.min_right_knee_angle_deg),
                 shoulder_hip_separation_at_impact_deg=_round(m.shoulder_hip_separation_at_impact_deg),
                 max_shoulder_hip_separation_deg=_round(m.max_shoulder_hip_separation_deg),
+                contact_source=sources.get(m.swing.number),
+                elbow_angle_range_deg=_round_range(m.elbow_angle_range_deg),
+                shoulder_hip_separation_range_deg=_round_range(m.shoulder_hip_separation_range_deg),
             )
             for m in board.metrics
         ],
@@ -575,6 +584,10 @@ def compare_with_reference_session(
     )
     return ReferenceComparisonResponse(
         session=_summary(player), reference=_summary(model), warnings=warnings, **board.reference_comparison)
+
+
+def _round_range(value: tuple[float, float] | None) -> tuple[float, float] | None:
+    return None if value is None else (round(value[0], 1), round(value[1], 1))
 
 
 def _round(value: float | None, digits: int = 1) -> float | None:

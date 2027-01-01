@@ -3,6 +3,11 @@ import type { StrokeType } from '../video/types';
 // Results computed by the local analysis server (pose estimation + swing
 // metrics). All body measurements are model estimates from a 2D video.
 
+// The sound of the hit near the fastest wrist movement, or that movement alone.
+export type ContactSource = 'sound_and_motion' | 'motion';
+
+export type ValueRange = { low: number; high: number };
+
 export type SwingResult = {
   number: number;
   impactMs: number;
@@ -14,6 +19,12 @@ export type SwingResult = {
   minRightKneeAngleDeg: number | null;
   shoulderHipSeparationAtImpactDeg: number | null;
   maxShoulderHipSeparationDeg: number | null;
+  // How the contact was found; null for results saved before this existed.
+  contactSource: ContactSource | null;
+  // Lowest and highest value within the time the contact may really have been.
+  // Timing only: the error of the pose model is not included.
+  elbowAngleRangeDeg: ValueRange | null;
+  shoulderHipSeparationRangeDeg: ValueRange | null;
 };
 
 export type FeedbackBasis = 'within_session' | 'heuristic_threshold' | 'measurement_quality';
@@ -57,7 +68,7 @@ export type CameraView = {
 
 export type KeyMomentKind = 'racket_back' | 'forward_start' | 'pre_contact' | 'contact' | 'finish';
 
-// One key moment of a stroke. Contact is estimated as peak wrist speed.
+// One key moment of a stroke. Contact is an estimate (see ContactSource).
 export type KeyMoment = {
   moment: KeyMomentKind;
   label: string;

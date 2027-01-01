@@ -215,8 +215,8 @@ export function StrokeStackScreen({ selection, onBack }: StrokeStackScreenProps)
       </View>
 
       <Text style={styles.disclaimer}>
-        Moments are found automatically from the detected pose. Contact is estimated as the moment of peak wrist
-        speed (the ball is not tracked); “Before contact” is 100 ms earlier. At 30 fps the racket is often blurred
+        Moments are found automatically from the detected pose. Contact is estimated from the sound of the
+        hit, or from peak wrist speed when that is unclear (the ball is not tracked); “Before contact” is 100 ms earlier. At 30 fps the racket is often blurred
         near contact. Racket values are % of body height in the image (box detector), so they depend on the camera
         angle. Images are crops scaled to body height; different camera angles still change how a pose
         looks. They are stored only on the computer running the analysis server.

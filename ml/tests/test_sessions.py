@@ -154,5 +154,17 @@ class SessionApiTest(TempStoreCase):
         self.assertEqual(api.get_session(session.id, self.store).feedback[0].id, "no_strokes")
 
 
+class ContactMethodWarningTest(unittest.TestCase):
+    def test_sessions_timed_in_different_ways_are_flagged(self) -> None:
+        old = make_result([5.0, 5.0, 5.0], [120.0, 120.0, 120.0], [])
+        new = make_result([5.0, 5.0, 5.0], [120.0, 120.0, 120.0], [])
+        ids = [w["id"] for w in compare_results(old, new)["warnings"]]
+        self.assertNotIn("different_contact_method", ids)
+        for swing in new["swings"]:
+            swing["contact_source"] = "sound_and_motion"
+        ids = [w["id"] for w in compare_results(old, new)["warnings"]]
+        self.assertIn("different_contact_method", ids)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,7 @@ import type {
   StrokeRacket,
   SwingResult,
   StrokeConfidence,
+  ValueRange,
 } from './types';
 
 const API_PORT = 8000;
@@ -56,6 +57,9 @@ type ApiSwing = {
   min_right_knee_angle_deg: number | null;
   shoulder_hip_separation_at_impact_deg: number | null;
   max_shoulder_hip_separation_deg: number | null;
+  contact_source?: unknown;
+  elbow_angle_range_deg?: unknown;
+  shoulder_hip_separation_range_deg?: unknown;
 };
 
 export type ApiResponse = {
@@ -291,6 +295,16 @@ function toPoseTrack(raw: unknown): PoseTrack | null {
   return { landmarks: landmarks as number[], tMs: tMs as number[], points: points as (number | null)[][] };
 }
 
+// Optional: older results have no range, and only the value is shown.
+function toRange(raw: unknown): ValueRange | null {
+  if (!Array.isArray(raw) || raw.length !== 2) {
+    return null;
+  }
+  const low = numberOrNull(raw[0]);
+  const high = numberOrNull(raw[1]);
+  return low === null || high === null ? null : { low, high };
+}
+
 function toSwing(swing: ApiSwing): SwingResult {
   return {
     number: swing.number,
@@ -302,6 +316,10 @@ function toSwing(swing: ApiSwing): SwingResult {
     minRightKneeAngleDeg: swing.min_right_knee_angle_deg,
     shoulderHipSeparationAtImpactDeg: swing.shoulder_hip_separation_at_impact_deg,
     maxShoulderHipSeparationDeg: swing.max_shoulder_hip_separation_deg,
+    contactSource:
+      swing.contact_source === 'sound_and_motion' || swing.contact_source === 'motion' ? swing.contact_source : null,
+    elbowAngleRangeDeg: toRange(swing.elbow_angle_range_deg),
+    shoulderHipSeparationRangeDeg: toRange(swing.shoulder_hip_separation_range_deg),
   };
 }
 

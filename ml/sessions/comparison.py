@@ -27,6 +27,8 @@ FPS_RELATIVE_TOLERANCE = 0.2
 # Heuristic tolerances for "filmed from a similar position".
 YAW_TOLERANCE_DEG = 30.0
 BODY_SIZE_RATIO_TOLERANCE = 1.5
+# Difference in the share of strokes whose contact came from sound.
+CONTACT_SHARE_TOLERANCE = 0.3
 
 VIEW_LABELS = {
     "front": "front",
@@ -79,6 +81,7 @@ def _warnings(baseline: dict[str, Any], current: dict[str, Any]) -> list[dict[st
             "id": "different_frame_rate",
             "message": "The videos have different frame rates, which affects speed estimates.",
         })
+    warnings += _contact_warnings(baseline, current)
     warnings += _camera_warnings(baseline.get("camera_view"), current.get("camera_view"))
     return warnings
 
@@ -105,8 +108,25 @@ def reference_warnings(session: dict[str, Any], reference: dict[str, Any]) -> li
             "id": "different_frame_rate",
             "message": "The videos have different frame rates, which affects speed estimates.",
         })
+    warnings += _contact_warnings(reference, session)
     warnings += _camera_warnings(reference.get("camera_view"), session.get("camera_view"))
     return warnings
+
+
+def _contact_warnings(old: dict[str, Any], new: dict[str, Any]) -> list[dict[str, str]]:
+    """The two ways of finding the contact differ by about 60 ms, enough to
+    change the angles read at it. Sessions saved earlier used movement only."""
+    def by_sound(result: dict[str, Any]) -> float:
+        swings = result["swings"]
+        return sum(s.get("contact_source") == "sound_and_motion" for s in swings) / len(swings) if swings else 0.0
+
+    if abs(by_sound(old) - by_sound(new)) < CONTACT_SHARE_TOLERANCE:
+        return []
+    return [{
+        "id": "different_contact_method",
+        "message": "The contact was found from the sound of the hit more often in one session than in the other. "
+                   "Angles at contact and swing times may differ for that reason alone.",
+    }]
 
 
 def _known_view(view: dict[str, Any] | None) -> bool:

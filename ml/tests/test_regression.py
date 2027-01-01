@@ -62,7 +62,7 @@ class VideoRegressionTest(RegressionMixin, unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             pose = process_video(video, Path(directory), MODEL_PATH)
             _, old_metrics = analyze_landmarks(Path(pose.output_csv_path), Path(directory))
-        board = analyze_video(video, AnalysisConfig(model_path=MODEL_PATH))
+        board = analyze_video(video, AnalysisConfig(model_path=MODEL_PATH, use_audio=False))
         self.assertEqual(board.video_metadata.frames, pose.frames_processed)
         self.assertEqual(board.video_metadata.frames_with_pose, pose.frames_with_pose)
         self.assert_equivalent(old_metrics, board)

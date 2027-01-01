@@ -5,7 +5,7 @@ players) can be laid out side by side. Each image is a crop around the player,
 scaled by body height so players filmed from different distances appear at a
 similar size, with the detected skeleton drawn on top.
 
-The impact moment is the peak wrist speed: the ball is not tracked.
+The impact moment comes from `contact` (sound of the hit, else peak wrist speed).
 """
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ def key_moments(
     - racket back: largest shoulder–hip separation in the preparation window;
     - swing start: start of the detected stroke (wrist starts to accelerate);
     - before contact: PRE_CONTACT_MS before the estimated contact;
-    - contact: peak wrist speed (estimate, the ball is not tracked);
+    - contact: the impact frame of the stroke (an estimate, the ball is not tracked);
     - finish: highest racket-wrist position after contact.
     `bounds` (first, last frame) keeps the search away from neighbouring strokes.
     """

@@ -1,4 +1,4 @@
-"""Pose sequence → individual strokes (reuses stroke_analysis)."""
+"""Pose sequence → stroke candidates, timed by peak wrist speed (reuses stroke_analysis)."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ from ..knowledge_source import KnowledgeSource
 class StrokeDetector(KnowledgeSource):
     name = "StrokeDetector"
     requires = frozenset({"pose_frames"})
-    produces = frozenset({"smoothed_pose", "strokes", "peak_threshold_mps"})
+    produces = frozenset({"smoothed_pose", "stroke_candidates", "peak_threshold_mps"})
 
     def contribute(self, board: Blackboard) -> dict[str, Any]:
         assert board.pose_frames is not None
         smoothed = clean(board.pose_frames)
         strokes, threshold = detect_swings(smoothed, board.config.racket_wrist)
-        return {"smoothed_pose": smoothed, "strokes": strokes, "peak_threshold_mps": threshold}
+        return {"smoothed_pose": smoothed, "stroke_candidates": strokes, "peak_threshold_mps": threshold}

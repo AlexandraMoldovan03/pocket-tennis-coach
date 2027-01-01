@@ -12,6 +12,7 @@ from .controller import Controller
 from .sources import (
     BiomechanicsAnalyzer,
     CameraViewEstimator,
+    ContactEstimator,
     FeedbackGenerator,
     KeyFrameExtractor,
     PoseEstimator,
@@ -23,7 +24,7 @@ from .sources import (
 )
 
 GOAL = frozenset({
-    "video_metadata", "pose_frames", "strokes", "camera_view", "stroke_curves", "key_frames", "racket",
+    "video_metadata", "pose_frames", "strokes", "contacts", "camera_view", "stroke_curves", "key_frames", "racket",
     "stroke_checks", "stroke_confidence", "metrics", "feedback",
 })
 REFERENCE_GOAL = frozenset({"reference_comparison"})
@@ -34,6 +35,7 @@ def build_controller(goal: frozenset[str] = GOAL) -> Controller:
         [
             PoseEstimator(),
             StrokeDetector(),
+            ContactEstimator(),
             CameraViewEstimator(),
             StrokeKinematics(),
             KeyFrameExtractor(),

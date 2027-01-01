@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .contact import UNCERTAINTY_MS
 from .landmarks import LandmarkSeries
 from .swings import Swing
 
@@ -28,6 +29,10 @@ class SwingMetrics:
     min_right_knee_angle_deg: float | None
     shoulder_hip_separation_at_impact_deg: float | None
     max_shoulder_hip_separation_deg: float | None
+    # Smallest and largest value within the time the contact may really have
+    # been. Covers the timing only, not the error of the pose model itself.
+    elbow_angle_range_deg: tuple[float, float] | None = None
+    shoulder_hip_separation_range_deg: tuple[float, float] | None = None
 
 
 def _joint_angle(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float | None:
@@ -61,11 +66,28 @@ def _min_or_none(values: list[float | None]) -> float | None:
     return min(present) if present else None
 
 
-def compute_metrics(series: LandmarkSeries, swing: Swing) -> SwingMetrics:
+def _range_or_none(values: list[float | None]) -> tuple[float, float] | None:
+    present = [value for value in values if value is not None]
+    return (min(present), max(present)) if present else None
+
+
+def _elbow_angle(frame: np.ndarray) -> float | None:
+    return _joint_angle(frame[RIGHT_SHOULDER], frame[RIGHT_ELBOW], frame[RIGHT_WRIST])
+
+
+def compute_metrics(
+    series: LandmarkSeries, swing: Swing, contact_uncertainty_ms: tuple[float, float] = UNCERTAINTY_MS["motion"]
+) -> SwingMetrics:
     world = series.world
     times = series.timestamps_ms
     impact = world[swing.impact_frame]
     frames = range(swing.start_frame, swing.end_frame + 1)
+    before_ms, after_ms = contact_uncertainty_ms
+    offsets = times - times[swing.impact_frame]
+    # At least the neighbouring frames: the contact can fall between two frames.
+    around = [f for f in range(series.frame_count)
+              if -before_ms <= offsets[f] <= after_ms or abs(f - swing.impact_frame) <= 1]
+    elbow, separation = _elbow_angle(impact), _shoulder_hip_separation(impact)
     forward_swing = range(swing.start_frame, swing.impact_frame + 1)
 
     return SwingMetrics(
@@ -76,13 +98,16 @@ def compute_metrics(series: LandmarkSeries, swing: Swing) -> SwingMetrics:
                           if swing.start_observed else None),
         follow_through_ms=(float(times[swing.end_frame] - times[swing.impact_frame])
                            if swing.end_observed else None),
-        elbow_angle_at_impact_deg=_joint_angle(
-            impact[RIGHT_SHOULDER], impact[RIGHT_ELBOW], impact[RIGHT_WRIST]),
+        elbow_angle_at_impact_deg=elbow,
         min_right_knee_angle_deg=_min_or_none([
             _joint_angle(world[f, RIGHT_HIP], world[f, RIGHT_KNEE], world[f, RIGHT_ANKLE])
             for f in forward_swing
         ]),
-        shoulder_hip_separation_at_impact_deg=_shoulder_hip_separation(impact),
+        shoulder_hip_separation_at_impact_deg=separation,
         max_shoulder_hip_separation_deg=_max_or_none(
             [_shoulder_hip_separation(world[f]) for f in frames]),
+        elbow_angle_range_deg=(None if elbow is None else
+                               _range_or_none([_elbow_angle(world[f]) for f in around])),
+        shoulder_hip_separation_range_deg=(None if separation is None else
+                                           _range_or_none([_shoulder_hip_separation(world[f]) for f in around])),
     )

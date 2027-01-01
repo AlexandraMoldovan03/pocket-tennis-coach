@@ -25,7 +25,8 @@ BOUNDARY_FRACTION = 0.25
 class Swing:
     number: int
     start_frame: int
-    # Impact is approximated as peak wrist speed: the ball is not tracked.
+    # Peak wrist speed here; `contact.locate_contacts` moves it to the sound of
+    # the hit when that is clear. The ball is not tracked.
     impact_frame: int
     end_frame: int
     peak_speed_mps: float

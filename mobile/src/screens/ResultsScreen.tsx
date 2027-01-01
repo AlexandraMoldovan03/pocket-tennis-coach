@@ -206,8 +206,9 @@ export function ResultsScreen({
       </Animated.View>
 
       <Text style={styles.disclaimer}>
-        Measurements are estimated by MediaPipe from a single 2D video. Contact is approximated as the moment of peak
-        wrist speed; the ball is not tracked. Racket values come from a box detector, in % of body height in the image,
+        Measurements are estimated by MediaPipe from a single 2D video. Contact is taken from the sound
+        of the hit when it is clear, otherwise from peak wrist speed; the ball is not tracked. A range under an angle
+        shows how much it changes if contact was slightly earlier or later. Racket values come from a box detector, in % of body height in the image,
         so they depend on the camera angle (most reliable from the side). Feedback comes from fixed rules whose
         thresholds have not yet been validated by a coach.
       </Text>

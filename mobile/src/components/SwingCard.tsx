@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { MEASUREMENTS, formatMeasurement, unitText } from '../features/analysis/measurements';
+import { CONTACT_SOURCE_TEXT, MEASUREMENTS, formatMeasurement, formatRange, unitText } from '../features/analysis/measurements';
 import { STROKE_CHECK_PRESENTATION } from '../features/analysis/strokeCheckPresentation';
 import type { StrokeCheck, StrokeConfidence, StrokeRacket, SwingResult } from '../features/analysis/types';
 import { colors } from '../theme/colors';
@@ -57,6 +57,7 @@ export function SwingCard({ swing, racket, check, confidence, onReplay }: SwingC
         </Text>
         <Text style={styles.time}>Contact at {formatTimestamp(swing.impactMs)}</Text>
       </View>
+      {swing.contactSource && <Text style={styles.source}>{CONTACT_SOURCE_TEXT[swing.contactSource]}</Text>}
       <View style={styles.badges}>
         <ConfidenceBadge confidence={confidence} />
         {badge ? <StatusBadge label={badge.label} icon={badge.icon} tone={badge.tone} /> : null}
@@ -66,12 +67,15 @@ export function SwingCard({ swing, racket, check, confidence, onReplay }: SwingC
         {definitions.map((definition) => {
           const text = formatMeasurement(definition.read(swing, racket ?? null), definition);
           const unit = unitText(definition.unit);
+          const range = text === null ? null : formatRange(definition.readRange?.(swing), definition);
           return (
             <View
               key={definition.id}
               style={styles.cell}
               accessible
-              accessibilityLabel={`${definition.label}: ${text === null ? 'not available' : `${text}${unit}`}`}
+              accessibilityLabel={`${definition.label}: ${text === null ? 'not available' : `${text}${unit}`}${
+                range ? `, between ${range.replace('\u2013', ' and ')}${unit}` : ''
+              }`}
             >
               <Text style={styles.cellLabel} numberOfLines={1}>
                 {SHORT_LABELS[definition.id] ?? definition.label}
@@ -80,6 +84,12 @@ export function SwingCard({ swing, racket, check, confidence, onReplay }: SwingC
                 {text ?? 'N/A'}
                 {text !== null && <Text style={definition.unit === '°' ? undefined : styles.unit}>{unit}</Text>}
               </Text>
+              {range && (
+                <Text style={styles.range} numberOfLines={1}>
+                  {range}
+                  {unit}
+                </Text>
+              )}
             </View>
           );
         })}
@@ -115,6 +125,15 @@ const styles = StyleSheet.create({
   },
   time: {
     ...typography.footnote,
+    ...tabularNumbers,
+    color: colors.textSecondary,
+  },
+  source: {
+    ...typography.footnote,
+    color: colors.textSecondary,
+  },
+  range: {
+    ...typography.caption1,
     ...tabularNumbers,
     color: colors.textSecondary,
   },

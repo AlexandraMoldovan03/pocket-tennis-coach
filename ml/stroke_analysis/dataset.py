@@ -21,9 +21,10 @@ COACH_LABELS = ("good", "needs_work", "not_a_stroke")
 
 FIELDNAMES = [
     # Where the stroke is, so a coach can find it in the video.
-    "video_id", "source", "stroke_number", "contact_ms", "stroke_type", "dominant_hand", "video_fps",
+    "video_id", "source", "stroke_number", "contact_ms", "contact_source", "stroke_type", "dominant_hand", "video_fps",
     # Features.
-    "elbow_angle_at_impact_deg", "shoulder_hip_separation_at_impact_deg", "max_shoulder_hip_separation_deg",
+    "elbow_angle_at_impact_deg", "elbow_angle_min_deg", "elbow_angle_max_deg",
+    "shoulder_hip_separation_at_impact_deg", "max_shoulder_hip_separation_deg",
     "min_knee_angle_deg", "peak_wrist_speed_mps_est", "forward_swing_ms", "follow_through_ms",
     "racket_tip_drop_bh", "racket_rise_bh",
     "camera_view", "camera_yaw_deg",
@@ -35,8 +36,9 @@ FIELDNAMES = [
 ]
 
 # Labels move to a new export when the contact is at most this far from the
-# labelled one: a re-analysis can shift it by a few frames.
-LABEL_MATCH_MS = 100.0
+# labelled one: a re-analysis can shift it, by up to 160 ms when the sound of the
+# hit replaces the wrist peak. Strokes are at least 1 s apart, so 200 is safe.
+LABEL_MATCH_MS = 200.0
 
 
 def stroke_rows(result: dict[str, Any], video_id: str, source: str, stroke_type: str) -> list[dict[str, Any]]:
@@ -49,16 +51,20 @@ def stroke_rows(result: dict[str, Any], video_id: str, source: str, stroke_type:
     for swing in result["swings"]:
         number = swing["number"]
         tracked, check, score = racket.get(number, {}), checks.get(number, {}), confidence.get(number)
+        elbow_low, elbow_high = swing.get("elbow_angle_range_deg") or (None, None)
         checked = tracked.get("frames_checked")
         rows.append({
             "video_id": video_id,
             "source": source,
             "stroke_number": number,
             "contact_ms": swing["impact_ms"],
+            "contact_source": swing.get("contact_source"),
             "stroke_type": stroke_type,
             "dominant_hand": result.get("dominant_hand", "right"),
             "video_fps": result["video"]["fps"],
             "elbow_angle_at_impact_deg": swing["elbow_angle_at_impact_deg"],
+            "elbow_angle_min_deg": elbow_low,
+            "elbow_angle_max_deg": elbow_high,
             "shoulder_hip_separation_at_impact_deg": swing["shoulder_hip_separation_at_impact_deg"],
             "max_shoulder_hip_separation_deg": swing["max_shoulder_hip_separation_deg"],
             "min_knee_angle_deg": swing["min_right_knee_angle_deg"],
