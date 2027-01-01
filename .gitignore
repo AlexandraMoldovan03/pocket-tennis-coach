@@ -24,3 +24,9 @@ data/
 .vscode/
 .idea/
 *.log
+
+# Watch motion recordings (personal data)
+*.ptcw
+
+# Icons and colours that Expo prebuild generates from expo-target.config.js
+mobile/targets/*/Assets.xcassets/

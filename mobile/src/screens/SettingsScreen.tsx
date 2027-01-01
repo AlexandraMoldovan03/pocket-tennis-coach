@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { useCallback, useEffect, useState } from 'react';
 import { Switch } from 'react-native';
 
+import { WatchRecordingsSection } from '../components/WatchRecordingsSection';
 import { DominantHandControl } from '../components/analyze/DominantHandControl';
 import { ListGroup, ListRow, Screen, Section, StatusBadge } from '../components/ui';
 import { getApiUrl } from '../features/analysis/analysisClient';
@@ -67,6 +68,8 @@ export function SettingsScreen() {
           />
         </ListGroup>
       </Section>
+
+      <WatchRecordingsSection />
 
       <Section
         title="Analysis server"

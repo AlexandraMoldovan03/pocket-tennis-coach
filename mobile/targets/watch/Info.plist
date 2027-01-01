@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSMotionUsageDescription</key>
+	<string>Records how your wrist moves while you play, to recognise your strokes.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Needed to run a workout session. The app does not read your health data.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>A workout session keeps the motion sensors on while you play. No workout is saved to Health.</string>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
+</dict>
+</plist>

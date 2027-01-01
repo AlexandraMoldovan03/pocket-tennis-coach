@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { NativeModules } from 'react-native';
 
 import type { LocalVideo, StrokeType } from '../video/types';
 import { isCameraViewKind } from './cameraViewPresentation';
@@ -36,6 +37,14 @@ export type AnalyzeVideoResult =
   | { status: 'canceled' }
   | { status: 'error'; message: string };
 
+// The installed app (npm run ios:build) has no hostUri, but a debug build still
+// loads its code from the Expo dev server. A release build loads it from a file,
+// and needs EXPO_PUBLIC_API_URL.
+function devServerHost(): string | null {
+  const scriptUrl: unknown = NativeModules.SourceCode?.getConstants?.().scriptURL;
+  return typeof scriptUrl === 'string' ? (/^https?:\/\/([^/:]+)/.exec(scriptUrl)?.[1] ?? null) : null;
+}
+
 // The analysis server runs on the same computer as the Expo dev server, so its
 // address is derived from Expo's host. EXPO_PUBLIC_API_URL overrides it.
 export function getApiUrl(): string | null {
@@ -43,7 +52,7 @@ export function getApiUrl(): string | null {
   if (override) {
     return override.replace(/\/$/, '');
   }
-  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? devServerHost();
   return host ? `http://${host}:${API_PORT}` : null;
 }
 
